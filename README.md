@@ -145,7 +145,7 @@ With the Pages Router, put it in `pages/_document.tsx` after `<NextScript />`, i
 
 **Place.** Can't describe the image you want? Put it there. Open Place in the dock (**P**), then add, drop or paste an image, SVG, GIF or video: it lands anywhere on your page, like in a design tool. Drag it (it snaps to what's around it), resize, rotate, align, try versions, place several, remove any with **Delete**. Send, and your agent gets each file and exactly where it sits; Compare shows your mock next to what it built.
 
-**Talk while you point.** With Inspect on, hold **Space**, talk, and click what you mean as you say it ("make this [1] look like that [2]"). A caption follows your pointer; let go to edit and send it as one task with every element's context. Without a mic (Firefox), Space opens the same card for typing.
+**Talk while you point.** With Inspect on, hold **Space**, talk, and click what you mean as you say it ("make this [1] look like that [2]"). One card above the dock shows what it hears, and a label at the pointer says what a click will do; let go and the same card becomes a box to edit and send as one task with every element's context. Without a mic (Firefox), Space opens the same card for typing.
 
 **Comment and Batch.** Press **C** to drop numbered notes anywhere and send them one at a time or all at once. Press **B** (or click elements while the Batch tab is open) to collect several elements into one task, each marked Change, Reference or Don't touch ("make these three cards consistent").
 
