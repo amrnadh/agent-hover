@@ -4,7 +4,7 @@ import { bridge, clickHost, openDemo, restPointer, selectHost, shotsDir, startIn
 
 /**
  * A stand-in for the browser's speech recognition that the test drives: `__say(text, final)` delivers what was
- * "heard" so far, revising the current result like real interim results do.
+ * "heard" so far, revising the current result like real interim results do; `__fail(error)` fails like a blocked mic.
  */
 async function scriptedSpeech(page: Page) {
   await page.addInitScript(() => {
@@ -22,6 +22,12 @@ async function scriptedSpeech(page: Page) {
       if (last && !last.isFinal) results[results.length - 1] = r;
       else results.push(r);
       current?.onresult?.({ results: [...results] });
+    };
+    (window as any).__fail = (error: string) => {
+      const c = current;
+      current = null;
+      c?.onerror?.({ error });
+      c?.onend?.();
     };
     (window as any).SpeechRecognition = FakeRecognition;
     (window as any).webkitSpeechRecognition = FakeRecognition;
@@ -49,8 +55,11 @@ test.afterEach(async ({ request }) => {
   if (created.length) await bridge(request).post('/agent/tasks/remove', { ids: created.splice(0) });
 });
 
+const card = (page: Page) => page.locator('#ah-talk');
+const phase = (page: Page) => card(page).getAttribute('data-phase');
+
 test.describe('0.3 Talk & point', () => {
-  test('in Inspect, hold Space, talk, click two elements: a caption follows the pointer; let go and the card opens with [1] and [2]', async ({ page, request }) => {
+  test('in Inspect, hold Space, talk, click two elements: one card above the dock listens, then becomes the box; Send', async ({ page, request }) => {
     await scriptedSpeech(page);
     await openDemo(page);
     await consented(page);
@@ -60,39 +69,47 @@ test.describe('0.3 Talk & point', () => {
     await restPointer(page);
 
     await page.keyboard.down(' ');
-    const card = page.locator('#ah-talk');
-    const caption = page.locator('#ah-caption');
-    // While talking: no card, just a caption at the pointer, and the pointer button glows.
-    await expect(caption).toBeVisible();
-    await expect(card).toBeHidden();
+    const live = page.locator('#ah-talk-live');
+    // Listening: the card sits above the dock, the pointer button glows, and the pointer says what a click does.
+    await expect(card(page)).toBeVisible();
+    await expect.poll(() => phase(page)).toBe('listen');
     await expect(page.locator('#ah-d-inspect')).toHaveClass(/talking/);
+    const [c, d] = [(await card(page).boundingBox())!, (await page.locator('#ah-dock').boundingBox())!];
+    expect(c.y + c.height).toBeLessThanOrEqual(d.y);
     await say(page, 'make');
+    const second = (await page.locator('#hero-secondary-cta').boundingBox())!;
+    await page.mouse.move(second.x + second.width / 2, second.y + second.height / 2);
+    await expect(page.locator('#ah-talk-buddy')).toHaveText('Click to add 1');
+    await expect(page.locator('#ah-talk-ghost')).toHaveText('1');
     await clickHost(page, '#hero-secondary-cta');
+    await expect(page.locator('#ah-talk-buddy')).toHaveText('Click to remove 1');
     await say(page, 'make this look like');
     await clickHost(page, '#hero-primary-cta');
     await say(page, 'make this look like that one', true);
-    await expect(caption.locator('.ah-chip')).toHaveCount(2);
-    await page.screenshot({ path: path.join(shotsDir('v0.3'), '02-talk-caption.png') });
+    await expect(live.locator('.ah-chip')).toHaveCount(2);
+    await expect(page.locator('#ah-talk-refs li')).toHaveCount(2);
+    await page.screenshot({ path: path.join(shotsDir('v0.3'), '02-talk-listening.png') });
     await page.waitForTimeout(400);
     await page.keyboard.up(' ');
-    await expect(caption).toBeHidden();
-    await expect(card).toBeVisible();
-    await expect(page.locator('#ah-d-inspect')).not.toHaveClass(/talking/);
 
-    const input = card.locator('#ah-talk-input');
+    // Let go: the same card, now an editable box with the numbers as chips.
+    await expect.poll(() => phase(page)).toBe('review');
+    await expect(page.locator('#ah-talk-buddy')).toBeHidden();
+    await expect(page.locator('#ah-d-inspect')).not.toHaveClass(/talking/);
+    const input = page.locator('#ah-talk-input');
     await expect(input).toHaveValue('make [1] this look like [2] that one');
-    await expect(card.locator('[data-act=mic]')).toHaveAttribute('aria-pressed', 'false');
-    await expect(card.locator('.ah-talk-list li')).toHaveCount(2);
+    await expect(input).toBeFocused();
+    await expect(card(page).locator('.tk-hl mark')).toHaveCount(2);
+    await expect(page.locator('#ah-talk-kind')).toHaveText('Talk & point · 2 elements');
     await expect(page.locator('#ah-layer-talk .ah-batch-num')).toHaveCount(2);
-    // Holding Space never typed a space or scrolled anything.
-    expect(await input.inputValue()).not.toMatch(/^\s/);
-    // A click while talking adds, it doesn't select.
+    // A click while talking adds; it never selects.
     await expect(page.locator('#ah-pill')).toBeHidden();
     await page.screenshot({ path: path.join(shotsDir('v0.3'), '02-talk-and-point.png') });
 
-    await card.locator('[data-act=send]').click();
-    await expect(card).toBeHidden();
+    await card(page).locator('[data-act=send]').click();
+    await expect(card(page)).toBeHidden();
     await expect(page.locator('#ah-layer-talk .ah-batch-num')).toHaveCount(0);
+    await expect(page.locator('#ah-toast')).toContainText('Sent to Claude Code · 2 elements');
     const task = await findTask(api, (t) => t.payload?.display === 'Talk & point · 2 elements' && t.instruction === 'make [1] this look like [2] that one');
     expect(task.type).toBe('pinned-stack');
     expect(task.payload.prompt).toContain('[1] is element 1');
@@ -102,6 +119,87 @@ test.describe('0.3 Talk & point', () => {
     expect(one).toBeGreaterThan(0);
     expect(p.slice(one, two)).toContain('hero-secondary-cta');
     expect(p.slice(two)).toContain('hero-primary-cta');
+  });
+
+  test('a tap keeps it listening; clicking an element again takes it out; deleting a chip drops it; Esc closes with Undo', async ({ page }) => {
+    await scriptedSpeech(page);
+    await openDemo(page);
+    await consented(page);
+    await startInspect(page);
+    await restPointer(page);
+
+    await page.keyboard.press(' ');
+    await expect.poll(() => phase(page)).toBe('listen');
+    await expect(page.locator('#ah-talk-howstop')).toContainText('tap to stop');
+    await say(page, 'swap');
+    await clickHost(page, '#hero-primary-cta');
+    await clickHost(page, '#hero-secondary-cta');
+    await clickHost(page, '#hero-primary-cta'); // again: out, and the other one becomes 1
+    await expect(page.locator('#ah-talk-refs li')).toHaveCount(1);
+    await say(page, 'swap these', true);
+    await page.keyboard.press(' '); // tap again: stop
+    await expect.poll(() => phase(page)).toBe('review');
+    const input = page.locator('#ah-talk-input');
+    await expect(input).toHaveValue('swap [1] these');
+    await clickHost(page, '#hero-primary-cta');
+    await expect(input).toHaveValue('swap [1] these [2] ');
+
+    // Backspace right after [2] removes the whole chip and its element.
+    await input.focus();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Backspace'); // the trailing space
+    await page.keyboard.press('Backspace'); // [2]
+    await expect(input).toHaveValue('swap [1] these ');
+    await expect(page.locator('#ah-talk-refs li')).toHaveCount(1);
+
+    // Esc closes; the toast brings the draft back.
+    await page.keyboard.press('Escape');
+    await expect(card(page)).toBeHidden();
+    await expect(page.locator('#ah-toast')).toContainText('Draft closed');
+    await page.locator('#ah-toast [data-act]').click();
+    await expect.poll(() => phase(page)).toBe('review');
+    await expect(input).toHaveValue('swap [1] these ');
+    await expect(page.locator('#ah-talk-refs li')).toHaveCount(1);
+  });
+
+  test('first use asks before it listens; Space never presses a focused button', async ({ page }) => {
+    await scriptedSpeech(page);
+    await openDemo(page);
+    await startInspect(page);
+    await restPointer(page);
+    // A dock button has the keyboard focus: Space must not press it.
+    await page.locator('#ah-d-comment').focus();
+    await page.keyboard.down(' ');
+    await expect.poll(() => phase(page)).toBe('consent');
+    await expect(card(page)).toContainText('Agent Hover never receives or stores audio');
+    await page.keyboard.up(' ');
+    await expect(page.locator('#ah-d-comment')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#ah-d-inspect')).toHaveAttribute('aria-pressed', 'true');
+    await card(page).locator('[data-act=consent]').click();
+    await expect(card(page)).toBeHidden();
+    await expect(page.locator('#ah-toast')).toContainText('Voice is on');
+    expect(await page.evaluate(() => localStorage.getItem('agent_hover_voice_ok'))).toBe('yes');
+    // Now it listens straight away.
+    await page.keyboard.down(' ');
+    await expect.poll(() => phase(page)).toBe('listen');
+    await page.keyboard.up(' ');
+  });
+
+  test('a blocked microphone says how to fix it, and offers typing', async ({ page }) => {
+    await scriptedSpeech(page);
+    await openDemo(page);
+    await consented(page);
+    await startInspect(page);
+    await restPointer(page);
+    await page.keyboard.press(' ');
+    await expect.poll(() => phase(page)).toBe('listen');
+    await page.evaluate(() => (window as any).__fail('not-allowed'));
+    await expect.poll(() => phase(page)).toBe('blocked');
+    await expect(card(page)).toContainText('The microphone is blocked');
+    await expect(page.locator('#ah-toast')).toBeHidden();
+    await card(page).locator('[data-act=type]').click();
+    await expect.poll(() => phase(page)).toBe('review');
+    await expect(page.locator('#ah-talk-input')).toBeFocused();
   });
 
   test('the mic in Ask: the selection is [1], clicks while it listens add [2]; the 0.2.1 mic is otherwise unchanged', async ({ page, request }) => {
@@ -137,7 +235,7 @@ test.describe('0.3 Talk & point', () => {
     expect(p.slice(p.indexOf('## [1] '), p.indexOf('## [2] '))).toContain('hero-primary-cta');
   });
 
-  test('without speech recognition, Space opens the card for typing and clicks add the numbers', async ({ page, request }) => {
+  test('without speech recognition, Space opens the box for typing and clicks add the numbers', async ({ page, request }) => {
     await page.addInitScript(() => {
       delete (window as any).SpeechRecognition;
       delete (window as any).webkitSpeechRecognition;
@@ -148,20 +246,20 @@ test.describe('0.3 Talk & point', () => {
     await startInspect(page);
     await restPointer(page);
     await page.keyboard.press(' ');
-    const card = page.locator('#ah-talk');
-    await expect(card).toBeVisible();
-    await expect(card.locator('[data-act=mic]')).toBeHidden();
-    await card.locator('#ah-talk-input').blur();
+    await expect.poll(() => phase(page)).toBe('review');
+    await expect(page.locator('#ah-talk-kind')).toHaveText('Type & point');
+    await expect(card(page).locator('[data-act=mic]')).toBeHidden();
+    const input = page.locator('#ah-talk-input');
+    await input.blur();
     await clickHost(page, '#hero-primary-cta');
     await clickHost(page, '#hero-secondary-cta');
-    const input = card.locator('#ah-talk-input');
     await expect(input).toHaveValue('[1] [2] ');
     await input.fill('swap [1] and [2]');
-    await card.locator('[data-act=send]').click();
+    await card(page).locator('[data-act=send]').click();
     await findTask(api, (t) => t.instruction === 'swap [1] and [2]');
     await page.keyboard.press(' ');
-    await expect(card).toBeVisible();
+    await expect(card(page)).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(card).toBeHidden();
+    await expect(card(page)).toBeHidden();
   });
 });

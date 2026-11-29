@@ -176,6 +176,7 @@ export function setupSelector(app: OverlayApp) {
     hoverLabel.hidden = true;
     measureLayer.innerHTML = '';
     hoverEl = null;
+    api.talkHover?.(null);
   }
 
   /** Which stack index a click/hover on `el` should mean: the component when `el` is its root node. */
@@ -199,6 +200,17 @@ export function setupSelector(app: OverlayApp) {
     const r = rectOf(item);
     if (!r) { hideHover(); return; }
     const isSelected = state.selectedTarget && (state.selectedTarget === item || (state.selectedTarget.isDomElement === item.isDomElement && state.selectedTarget.element === item.element && state.selectedTarget.name === item.name));
+    // Talk & point: a dashed outline and the number a click would give it, instead of the name label.
+    const talking = !!api.isTalking?.();
+    hoverBox.classList.toggle('talk', talking);
+    api.talkHover?.(talking ? item : null, talking ? r : null);
+    if (talking) {
+      placeBox(hoverBox, r);
+      hoverBox.hidden = false;
+      hoverLabel.hidden = true;
+      measureLayer.innerHTML = '';
+      return;
+    }
     if (isSelected) {
       hoverBox.hidden = true;
       hoverLabel.hidden = true;

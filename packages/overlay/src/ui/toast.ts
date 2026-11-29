@@ -30,7 +30,11 @@ export function setupToast(app: OverlayApp) {
     const dock = shadow.getElementById('ah-dock');
     const d = dock && !dock.hidden ? dock.getBoundingClientRect() : null;
     const above = d && d.top > window.innerHeight / 2 && !dock!.classList.contains('vertical');
-    el.style.bottom = above ? `${Math.round(window.innerHeight - d!.top + 10)}px` : '';
+    // The Talk & point card also sits above the dock: go above it.
+    const talk = shadow.getElementById('ah-talk');
+    const t = talk && !talk.hidden ? talk.getBoundingClientRect() : null;
+    const floor = t && t.top > window.innerHeight / 2 ? t.top : above ? d!.top : null;
+    el.style.bottom = floor != null ? `${Math.round(window.innerHeight - floor + 10)}px` : '';
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => { el.hidden = true; }, opts.ms ?? (hasAction ? 5000 : 3000));
   }
