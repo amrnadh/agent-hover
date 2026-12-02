@@ -546,6 +546,10 @@ pre.ah-src { margin: 0 16px 14px; padding: 10px; border-radius: 8px; background:
 /* One card above the dock, from listening to an editable box (approved prototype: docs/design/prototype-0.3-cards.html). */
 #ah-talk { position: fixed; z-index: 62; width: 440px; max-width: calc(100vw - 24px); border-radius: 22px; padding: 12px 14px; display: grid; gap: 10px; border-color: var(--ui-line); box-shadow: var(--ui-shadow-soft); animation: ah-rise 0.16s cubic-bezier(0.2, 0, 0, 1); }
 #ah-talk[data-phase="review"] { padding: 6px; gap: 0; }
+/* One column that never grows past the card: long names in the chips shorten instead of pushing the buttons out. */
+#ah-talk, #ah-composer { grid-template-columns: minmax(0, 1fr); }
+#ah-talk > *, #ah-composer > * { min-width: 0; }
+.ah-ref { flex: 0 1 auto; }
 #ah-talk .grow { flex: 1; }
 #ah-talk .tk-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 #ah-talk .tk-top b { font-size: 12.5px; font-weight: 600; }

@@ -235,6 +235,37 @@ test.describe('0.3 Talk & point', () => {
     expect(p.slice(p.indexOf('## [1] '), p.indexOf('## [2] '))).toContain('hero-primary-cta');
   });
 
+  test('long element names shorten in their chips: the text, close and send all stay inside the card', async ({ page }) => {
+    await scriptedSpeech(page);
+    await openDemo(page);
+    await consented(page);
+    await page.locator('#product-preview').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await startInspect(page);
+    await restPointer(page);
+    await page.keyboard.press(' ');
+    await expect.poll(() => phase(page)).toBe('listen');
+    await say(page, 'this and there you are a frame needs an upgrade it should be half of what it is now, not fully, so it should fade away like this one does', true);
+    await clickHost(page, '#product-preview header', { fx: 0.3 });
+    await clickHost(page, '#product-preview aside', { fy: 0.3 });
+    await expect(page.locator('#ah-talk-refs li')).toHaveCount(2);
+    await page.keyboard.press(' ');
+    await expect.poll(() => phase(page)).toBe('review');
+    const box = (await card(page).boundingBox())!;
+    const inside = async (sel: string) => {
+      for (const b of await card(page).locator(sel).all()) {
+        if (!(await b.isVisible())) continue;
+        const r = (await b.boundingBox())!;
+        expect(r.x, sel).toBeGreaterThanOrEqual(box.x);
+        expect(r.x + r.width, sel).toBeLessThanOrEqual(box.x + box.width + 0.5);
+      }
+    };
+    await inside('[data-act=close]');
+    await inside('[data-act=send]');
+    await inside('#ah-talk-input');
+    await inside('#ah-talk-refs li');
+    await page.screenshot({ path: path.join(shotsDir('v0.3'), '02-talk-long.png') });
+  });
+
   test('without speech recognition, Space opens the box for typing and clicks add the numbers', async ({ page, request }) => {
     await page.addInitScript(() => {
       delete (window as any).SpeechRecognition;
