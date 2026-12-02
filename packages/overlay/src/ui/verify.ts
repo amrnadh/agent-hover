@@ -17,7 +17,7 @@ interface Changes { available: boolean; reason?: string; files: FileChange[]; un
 
 const SETTLE_MS = 1500;
 /** Width available for the comparison inside the card (440px card minus padding). */
-const COMPARE_WIDTH = 410;
+const COMPARE_WIDTH = 406; // the task card is 440px wide while comparing, 16px padding each side
 const STORE_KEY = 'agent-hover-shots:';
 
 /**
@@ -27,7 +27,10 @@ const STORE_KEY = 'agent-hover-shots:';
  */
 export function setupVerify(app: OverlayApp) {
   const { BRIDGE, fetch, api } = app;
-  Object.assign(api, { setTaskShot, captureBefore, precaptureBefore, renderTaskVerifyActions, renderCompareAction, renderUndoAction, renderTaskVerifyPanel, onTaskCardAction });
+  Object.assign(api, {
+    setTaskShot, captureBefore, precaptureBefore, renderTaskVerifyActions, renderCompareAction, renderUndoAction, renderTaskVerifyPanel, onTaskCardAction,
+    isTaskPanelOpen: (id: string, kind: 'compare' | 'undo') => isPanel(id, kind),
+  });
 
   const shots = new Map<string, Shots>();
   const changes = new Map<string, Changes>();
@@ -136,10 +139,13 @@ export function setupVerify(app: OverlayApp) {
     return renderCompareAction(t) + renderUndoAction(t);
   }
 
-  /** Compare, when there is a before image. `cls` sets the button style (the card makes it quiet). */
-  function renderCompareAction(t: any, cls = 'outline'): string {
+  /** Compare, when there is a before image. `cls` sets the button style; the card shows the icon alone. */
+  function renderCompareAction(t: any, cls = 'outline', iconOnly = false): string {
     if (t.status !== 'done' && t.status !== 'failed') return '';
-    return load(t.id).before ? `<button class="ah-tbtn ${cls}" data-act="compare" aria-pressed="${isPanel(t.id, 'compare')}">${icon('panel', 14)}Compare</button>` : '';
+    if (!load(t.id).before) return '';
+    return iconOnly
+      ? `<button class="ah-tbtn ${cls} icon" data-act="compare" aria-pressed="${isPanel(t.id, 'compare')}" title="Compare before and after" aria-label="Compare">${icon('compare', 15)}</button>`
+      : `<button class="ah-tbtn ${cls}" data-act="compare" aria-pressed="${isPanel(t.id, 'compare')}">${icon('compare', 14)}Compare</button>`;
   }
 
   /** Undo, while the checkpoint can still restore the files. Not offered when the agent changed nothing. */
@@ -176,23 +182,27 @@ export function setupVerify(app: OverlayApp) {
       return `<div class="ah-compare${box ? ' sized' : ''}" style="--pos:50%${box}">
           <img src="${s.before}" alt="${esc(l0)}"${bw}>
           <div class="after"><img src="${s.after}" alt="${esc(l1)}"${aw}></div>
+          <span class="knob" aria-hidden="true">${icon('compare', 14)}</span>
           <span class="tag before">${esc(l0)}</span><span class="tag after">${esc(l1)}</span>
           <input type="range" min="0" max="100" value="50" aria-label="Compare ${esc(l0.toLowerCase())} and ${esc(l1.toLowerCase())}" data-compare-range>
         </div>`;
     }
+    // Undo asks inside the card, in place of the buttons: each file and what happens to it.
     const ch = changes.get(t.id);
-    if (!ch) return '<div class="ah-summary">Checking which files changed…</div>';
-    if (!ch.available) return `<div class="ah-summary">${esc(ch.reason || 'Undo is not available for this task.')}</div>`;
-    if (!ch.files.length) return '<div class="ah-summary">No files have changed since the agent started.</div>';
+    const cancel = '<div class="ah-actions"><span class="grow"></span><button class="ah-tbtn" data-act="undo-cancel">Cancel</button></div>';
+    if (!ch) return `<div class="ah-confirm ah-undo"><p>Checking which files changed…</p>${cancel}</div>`;
+    if (!ch.available) return `<div class="ah-confirm ah-undo"><p>${esc(ch.reason || 'Undo is not available for this task.')}</p>${cancel}</div>`;
+    if (!ch.files.length) return `<div class="ah-confirm ah-undo"><p>No files have changed since the agent started.</p>${cancel}</div>`;
     const rows = ch.files.map((f) => {
-      const counts = f.additions !== undefined ? ` <span class="ah-muted">+${f.additions} −${f.deletions}</span>` : '';
-      const label = f.status === 'added' ? 'delete' : f.status === 'deleted' ? 'restore' : 'revert';
-      return `<li><span class="ah-mono">${esc(f.display)}</span>${counts} <span class="ah-muted">· ${label}</span>${f.reported ? '' : ' <span class="ah-warn-text">· not listed by the agent, you may have edited it</span>'}</li>`;
+      const counts = f.additions !== undefined ? `<span class="n">+${f.additions} −${f.deletions}</span>` : '';
+      const label = f.status === 'added' ? 'removed' : f.status === 'deleted' ? 'restored' : 'put back';
+      return `<li>${icon('file', 13)}<span class="p">${esc(f.display)}</span>${counts}<em>${label}</em>${f.reported ? '' : '<span class="ah-warn-text w">Not listed by the agent: you may have edited it</span>'}</li>`;
     }).join('');
-    return `<div class="ah-undo">
-        <div>Undo puts these files back to how they were when the agent started:</div>
+    const n = ch.files.length;
+    return `<div class="ah-confirm ah-undo">
+        <b>Undo puts ${n === 1 ? 'this file' : 'these files'} back the way ${n === 1 ? 'it was' : 'they were'}</b>
         <ul>${rows}</ul>
-        <div class="ah-actions" style="justify-content:flex-end"><button class="ah-tbtn" data-act="undo-cancel">Cancel</button><button class="ah-tbtn primary" data-act="undo-confirm" ${busy ? 'disabled' : ''}>Undo ${ch.files.length} file${ch.files.length === 1 ? '' : 's'}</button></div>
+        <div class="ah-actions"><span class="grow"></span><button class="ah-tbtn" data-act="undo-cancel">Cancel</button><button class="ah-tbtn danger-fill" data-act="undo-confirm" ${busy ? 'disabled' : ''}>${icon('undo', 14)}Undo ${n} file${n === 1 ? '' : 's'}</button></div>
       </div>`;
   }
 

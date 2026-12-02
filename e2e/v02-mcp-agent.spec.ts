@@ -74,7 +74,7 @@ test.describe('0.2 agent loop over MCP', () => {
     await expect(marker).toHaveClass(/done/);
     await marker.click();
     const card = page.locator('#ah-task-card');
-    await expect(card.locator('.ah-summary')).toHaveText('Changed the hero button label to Start now.');
+    await expect(card.locator('.ah-said p')).toHaveText('Changed the hero button label to Start now.');
     // No file list from the agent: the bridge reports what git saw change.
     await expect(card.locator('.ah-files')).toContainText('src/components/Hero.tsx');
   });

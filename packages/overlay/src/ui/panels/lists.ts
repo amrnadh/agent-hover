@@ -2,9 +2,8 @@ import { esc, timeAgo } from '../../lib/ui.js';
 import { icon } from '../../lib/icon.js';
 import { describeTaskStatus, prettyAgentName } from '../../lib/task-status.js';
 import { needsReview, reviewText } from '../../lib/review.js';
+import { glyph, taskGlyph } from '../../lib/glyph.js';
 import type { OverlayApp } from '../../app/context.js';
-
-const TONE: Record<string, string> = { neutral: '', working: 'warn pulse', success: 'ok', error: 'bad' };
 
 /** Tasks, Comments and Batch tabs. */
 export function setupListPanels(app: OverlayApp) {
@@ -44,7 +43,7 @@ export function setupListPanels(app: OverlayApp) {
         const file = (t.target?.file || '').split('/').pop() + (t.target?.lineStart ? ':' + t.target.lineStart : '');
         const rm = api.isRemovable(t) ? `<button class="ah-ibtn rm${confirmRemove === t.id ? ' confirm' : ''}" data-act="remove" title="${confirmRemove === t.id ? "Click again to remove. Undo won't be possible" : t.status === 'queued' || t.status === 'delivered' ? 'Withdraw and remove' : 'Remove from list'}" aria-label="Remove from list">${icon('trash', 14)}</button>` : '';
         return `<div class="ah-li task${compact && !open ? ' compact' : ''}" data-id="${esc(t.id)}" role="button" tabindex="0" aria-expanded="${open}">
-          <span class="ah-dot ${TONE[view.tone]}"></span><div class="t">${esc(t.instruction || api.taskLabel(t))}</div>
+          ${glyph(taskGlyph(t))}<div class="t">${esc(t.instruction || api.taskLabel(t))}</div>
           <span class="end"><span class="time">${esc(timeAgo(t.createdAt))}</span>${rm}</span>
           <div class="s"><span class="st">${esc(status)}</span>${compact || !file ? '' : `<span class="w">${esc(file)}</span>`}</div>
           ${open ? `<div class="more">
@@ -132,7 +131,7 @@ export function setupListPanels(app: OverlayApp) {
         <div class="ah-list">${shown.map((c) => {
           const el = api.commentElement(c);
           const label = el ? api.nameFor({ isDomElement: true, element: el }) : c.component ? `<${c.component} />` : 'Not on this page';
-          return `<div class="ah-li" data-id="${esc(c.id)}" role="button" tabindex="0"><span class="ah-dot ${c.resolved ? 'ok' : ''}"></span><div class="t">${esc(c.text)}</div><span class="ah-cnum" aria-label="Comment ${list.indexOf(c) + 1}">${list.indexOf(c) + 1}</span><div class="s"><span>${esc(label)}</span><span>${esc(timeAgo(c.createdAt))}</span></div></div>`;
+          return `<div class="ah-li" data-id="${esc(c.id)}" role="button" tabindex="0">${c.resolved ? glyph('ok') : `<span class="ah-gl pin" aria-label="Comment ${list.indexOf(c) + 1}">${list.indexOf(c) + 1}</span>`}<div class="t">${esc(c.text)}</div><span class="time">${esc(timeAgo(c.createdAt))}</span><div class="s"><span>${esc(label)}</span></div></div>`;
         }).join('') || '<div class="ah-empty">Nothing here.</div>'}</div>`;
       body.onclick = (e) => {
         const f = (e.target as Element).closest('[data-filter]') as HTMLElement | null;

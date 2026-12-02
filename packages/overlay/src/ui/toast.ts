@@ -1,4 +1,5 @@
 import { esc } from '../lib/ui.js';
+import { icon } from '../lib/icon.js';
 import type { OverlayApp } from '../app/context.js';
 
 export interface ToastOptions {
@@ -18,7 +19,8 @@ export function setupToast(app: OverlayApp) {
 
   function toast(message: string, opts: ToastOptions = {}) {
     const hasAction = !!(opts.action && opts.onAction);
-    el.innerHTML = `<span>${esc(message)}</span>` + (hasAction ? `<button class="ah-tbtn outline" data-act>${esc(opts.action)}</button>` : '');
+    el.innerHTML = `<span>${esc(message)}</span>` + (hasAction ? `<button class="ah-tbtn quiet" data-act>${opts.action === 'Undo' ? icon('undo', 14) : ''}${esc(opts.action)}</button>` : '');
+    el.classList.toggle('has-action', hasAction);
     if (hasAction) {
       (el.querySelector('[data-act]') as HTMLElement).onclick = () => {
         el.hidden = true;

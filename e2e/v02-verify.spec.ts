@@ -105,7 +105,7 @@ test.describe('0.2 compare and undo', () => {
     await expect(page.locator('#ah-d-tasks-dot')).toBeVisible();
     await marker.click();
     const card = page.locator('#ah-task-card');
-    await expect(card.locator('.ah-timeline span').last()).toHaveText('Review');
+    await expect(card.locator('.ah-track-l b')).toHaveText('Your review');
     await expect(card.locator('[data-act=keep]')).toBeVisible();
 
     // Follow up: same element, the earlier request and result go into the new prompt.

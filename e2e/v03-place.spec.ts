@@ -134,9 +134,21 @@ test.describe('0.3 Place', () => {
     await expect(card.locator('.ah-compare img')).toHaveCount(2, { timeout: 10000 });
     await expect(card.locator('.ah-compare .tag.before')).toHaveText('Mock');
     await expect(card.locator('.ah-compare .tag.after')).toHaveText('Built');
+    // The card: status shape, the change waiting for you as the last step, the agent's note, choices on the right.
+    await expect(card.locator('.ah-track-l b')).toHaveText('Your review');
+    await expect(card.locator('.ah-said p')).toHaveText('Added the photo.');
+    for (const b of await card.locator('button').all()) {
+      if (!(await b.isVisible())) continue;
+      const [r, c] = [(await b.boundingBox())!, (await card.boundingBox())!];
+      expect(r.x + r.width, await b.evaluate((n) => n.outerHTML.slice(0, 80))).toBeLessThanOrEqual(c.x + c.width + 0.5);
+    }
+    await page.screenshot({ path: path.join(shotsDir('v0.3'), '03-task-compare.png') });
 
     await card.locator('[data-act=undo]').click();
     await expect(card.locator('.ah-undo li')).toHaveCount(2);
+    // Undo asks inside the card, in place of Keep / Undo / Follow up.
+    await expect(card.locator('[data-act=keep]')).toBeHidden();
+    await page.screenshot({ path: path.join(shotsDir('v0.3'), '03-undo-confirm.png') });
     await card.locator('[data-act=undo-confirm]').click();
     await expect(page.locator('#ah-toast')).toContainText('Undid 2 files');
     expect(fs.existsSync(placed)).toBe(false);

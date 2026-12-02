@@ -98,11 +98,12 @@ test.describe('0.2 main flow', () => {
     await marker.click();
     const card = page.locator('#ah-task-card');
     await expect(card).toContainText(instruction);
-    await expect(card.locator('.ah-timeline .on')).toHaveCount(3);
+    await expect(card.locator('.ah-track-l b')).toHaveText('Working');
+    await expect(card.locator('.ah-track i.on')).toHaveCount(2);
 
     await api.post(`/agent/tasks/${taskId}/complete`, { summary: 'Raised the CTA to h-12.', filesChanged: ['src/components/Hero.tsx'] });
     await expect(marker).toHaveClass(/done/);
-    await expect(card.locator('.ah-summary')).toHaveText('Raised the CTA to h-12.');
+    await expect(card.locator('.ah-said p')).toHaveText('Raised the CTA to h-12.');
     await expect(card.locator('.ah-files')).toContainText('src/components/Hero.tsx');
     await expect(page.locator('#ah-toast')).toContainText(/Done · .* · 1 file/);
     await restPointer(page);

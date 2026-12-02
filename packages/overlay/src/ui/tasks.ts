@@ -2,6 +2,7 @@ import { anchorTo, esc, timeAgo } from '../lib/ui.js';
 import { isCovered } from '../lib/dom.js';
 import { icon } from '../lib/icon.js';
 import { describeTaskStatus, prettyAgentName } from '../lib/task-status.js';
+import { glyph, taskGlyph } from '../lib/glyph.js';
 import { lockedChanges, needsReview, REVIEW_TTL_MS, reviewText } from '../lib/review.js';
 import type { OverlayApp } from '../app/context.js';
 
@@ -180,16 +181,21 @@ export function setupTasks(app: OverlayApp) {
    */
   function renderReviewActions(t: any, part: 'all' | 'decide' | 'more' = 'all'): string {
     const undo = api.renderUndoAction?.(t, 'outline') || '';
-    const compare = api.renderCompareAction?.(t, 'quiet') || '';
     const keep = t.status === 'done' && needsReview(t) ? `<button class="ah-tbtn primary" data-act="keep" title="Keep (K)">${icon('check', 14)}Keep</button>` : '';
-    const follow = t.status === 'done' && t.review?.state !== 'undone' && elementForTask(t) ? `<button class="ah-tbtn quiet" data-act="follow-up" title="Follow up (F)">${icon('follow-up', 14)}Follow up</button>` : '';
     const again = RETRYABLE.has(t.status) && !retried(t)
       ? `<button class="ah-tbtn primary" data-act="retry" title="${t.status === 'failed' ? 'Try again' : 'Send again'} (R)">${icon('send', 14)}${t.status === 'failed' ? 'Try again' : 'Send again'}</button>` : '';
     const copy = RETRYABLE.has(t.status) ? `<button class="ah-tbtn quiet" data-act="copy-prompt">${icon('copy', 14)}Copy prompt</button>` : '';
+    const canFollow = t.status === 'done' && t.review?.state !== 'undone' && elementForTask(t);
     if (part === 'decide') return again + keep + undo;
-    if (part === 'more') return compare + follow + copy;
+    if (part === 'more') {
+      const follow = canFollow ? `<button class="ah-tbtn quiet" data-act="follow-up" title="Follow up (F)">${icon('follow-up', 14)}Follow up</button>` : '';
+      return (api.renderCompareAction?.(t, 'quiet') || '') + follow + copy;
+    }
+    // The card: tools on the left, your choices on the right, the main one filled and last.
+    const compare = api.renderCompareAction?.(t, 'quiet', true) || '';
+    const follow = canFollow ? `<button class="ah-tbtn${keep || undo ? '' : ' outline'}" data-act="follow-up" title="Follow up (F)">${keep || undo ? '' : icon('follow-up', 14)}Follow up</button>` : '';
     if (!again && !keep && !undo && !compare && !follow && !copy) return '';
-    return `${again}${keep}${undo}<span class="grow"></span>${compare}${follow}${copy}`;
+    return `${compare}${copy}<span class="grow"></span>${follow}${undo}${keep}${again}`;
   }
 
   /** Anything but a task an agent is working on can leave the list; a waiting one is withdrawn. */
@@ -369,10 +375,10 @@ export function setupTasks(app: OverlayApp) {
     const files: string[] = t.result?.filesChanged || [];
     // A change gets a last step: waiting for your review, then what you decided.
     const reviewable = t.status === 'done' && (files.length > 0 || !!t.review);
-    const steps = ['Sent', 'Seen', 'Working', 'Done', ...(reviewable ? [t.review ? reviewText(t) : 'Review'] : [])];
-    const reached = t.status === 'queued' ? 0 : t.status === 'delivered' ? 1 : t.status === 'in_progress' ? 2 : t.status === 'done' ? (t.review ? 4 : 3) : -1;
+    const steps = ['Sent', 'Seen', 'Working', 'Done', ...(reviewable ? [t.review ? reviewText(t) : 'Your review'] : [])];
+    // A change waiting for you is on its last step: your review.
+    const reached = t.status === 'queued' ? 0 : t.status === 'delivered' ? 1 : t.status === 'in_progress' ? 2 : t.status === 'done' ? (reviewable ? 4 : 3) : -1;
     const locked = lockedFor(t);
-    const tone = view.tone === 'success' ? 'ok' : view.tone === 'error' ? 'bad' : view.tone === 'working' ? 'warn pulse' : '';
     const cancellable = t.status === 'queued' || t.status === 'delivered';
     const el = elementForTask(t);
     const head = t.status === 'done' && needsReview(t) ? `${view.text} · waiting for you` : view.text;
@@ -381,18 +387,34 @@ export function setupTasks(app: OverlayApp) {
     const removable = isRemovable(t);
     const losesUndo = needsReview(t) && !!t.checkpointId;
     const file = (t.target?.file || '').split('/').pop();
+    const at = file ? file + (t.target?.lineStart ? ':' + t.target.lineStart : '') : '';
+    // Five short bars instead of a row of words: filled up to where it is, the current one marked.
+    const finished = t.status === 'done' && (!reviewable || !!t.review);
+    const track = reached >= 0
+      ? `<div class="ah-track${finished ? ' ok' : ''}" style="--n:${steps.length}" aria-hidden="true">${steps.map((_, i) => `<i class="${i < reached || (finished && i === reached) ? 'on' : i === reached ? 'now' : ''}"></i>`).join('')}</div>
+         <div class="ah-track-l"><b>${esc(steps[reached])}</b><span>${reached + 1} of ${steps.length}</span></div>`
+      : '';
+    const who = prettyAgentName(t.claimedBy || t.assignee || state.connectedAgents?.[0]?.client);
+    const said = view.detail
+      ? `<div class="ah-said${t.status === 'failed' ? ' bad' : ''}"><div class="who"><span class="am">${esc(who.slice(0, 1))}</span>${esc(who)}</div><p>${esc(view.detail)}</p></div>`
+      : '';
+    // Undo's confirmation takes the place of the buttons, inside the card.
+    const confirming = !!api.isTaskPanelOpen?.(t.id, 'undo');
+    const foot = confirming ? '' : cancellable
+      ? `<div class="ah-actions"><button class="ah-tbtn quiet" data-act="copy-prompt">${icon('copy', 14)}Copy prompt</button><span class="grow"></span><button class="ah-tbtn outline" data-act="cancel">Cancel task</button></div>`
+      : (() => { const a = renderReviewActions(t); return a ? `<div class="ah-actions">${a}</div>` : ''; })();
     card.innerHTML = `
-      <div class="head"><span class="ah-dot ${tone}"></span><span class="status">${esc(head)}</span><span class="time">${esc(time)}</span>
+      <div class="head">${glyph(taskGlyph(t))}<span class="status">${esc(head)}</span><span class="time">${esc(time)}</span>
         <button class="ah-ibtn" data-act="menu" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="${menuOpen}">${icon('more')}</button><button class="ah-ibtn" data-act="close" aria-label="Close" title="Close (Esc)">${icon('x')}</button></div>
       <div class="title">${esc(t.instruction || taskLabel(t))}</div>
-      <div class="sub">${esc(taskLabel(t))}${file ? ` · <span class="ah-mono">${esc(file + (t.target?.lineStart ? ':' + t.target.lineStart : ''))}</span>` : ''}</div>
-      ${t.status === 'expired' ? `<div class="ah-summary">No agent picked this up within 30 minutes. Send it again once your agent is listening (run /agent-hover in it), or copy the prompt into any AI tool.</div>` : ''}
-      ${reached >= 0 ? `<div class="ah-timeline">${steps.map((s, i) => `<span class="${i <= reached ? 'on' : ''}">${s}</span>`).join(icon('chev-right', 12))}</div>` : ''}
+      <div class="sub"><button class="ah-elchip" data-act="open-target" title="${t.target?.file ? 'Open in editor' : ''}"><b>${esc(taskLabel(t))}</b>${at ? `<span>${esc(at)}</span>` : ''}</button></div>
+      ${track}
+      ${t.status === 'expired' ? `<p class="ah-note">No agent took this within 30 minutes. Run <code>/agent-hover</code> in your agent, then send it again, or copy the prompt into any AI tool.</p>` : ''}
+      ${said}
       ${locked.length && t.review?.state !== 'undone' ? `<div class="ah-lockwarn">${icon('lock', 14)}<span>Changed ${locked.map((c) => `<b>&lt;${esc(c)} /&gt;</b>`).join(', ')}, which ${locked.length === 1 ? 'is' : 'are'} locked. Undo it, or unlock it if you meant to allow this.</span></div>` : ''}
-      ${view.detail ? `<div class="ah-summary">${esc(view.detail)}</div>` : ''}
-      ${files.length ? `<div class="ah-files">${files.map((f) => `<button data-file="${esc(f)}" title="Open in editor">${icon('file', 14)}<span>${esc(f)}</span></button>`).join('')}</div>` : ''}
+      ${files.length ? `<div class="ah-files">${files.map((f) => `<button data-file="${esc(f)}" title="Open in editor">${icon('file', 13)}<span>${esc(f)}</span></button>`).join('')}</div>` : ''}
       ${api.renderTaskVerifyPanel ? api.renderTaskVerifyPanel(t) : ''}
-      ${cancellable ? '<div class="ah-actions"><button class="ah-tbtn outline" data-act="cancel">Cancel task</button></div>' : (() => { const a = renderReviewActions(t); return a ? `<div class="ah-actions">${a}</div>` : ''; })()}
+      ${foot}
       ${menuOpen ? `<div class="ah-card-menu ah-menu ah-surface" role="menu">
         <button role="menuitem" data-act="tasks">${icon('tasks', 14)}View in Tasks</button>
         ${el ? `<button role="menuitem" data-act="show">${icon('target', 14)}Show on page</button>` : ''}
@@ -456,6 +478,7 @@ export function setupTasks(app: OverlayApp) {
     if (act === 'remove' || act === 'remove-confirm') { removeTasks([openId]); return; }
     if (menuOpen && act !== 'compare' && act !== 'undo') menuOpen = false;
     if (act === 'close') closeTaskCard();
+    if (act === 'open-target' && t?.target?.file) { api.openInEditor({ file: t.target.file, line: t.target.lineStart || 1 }); return; }
     if (act === 'cancel') cancelTask(openId);
     if (act === 'tasks') { closeTaskCard(); api.openSidebar('tasks'); }
     if (act === 'keep' && t) reviewTask(t.id, 'keep');
