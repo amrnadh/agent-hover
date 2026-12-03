@@ -1,4 +1,5 @@
 import { esc } from '../lib/ui.js';
+import { icon } from '../lib/icon.js';
 import type { OverlayApp } from '../app/context.js';
 
 export interface ToastOptions {
@@ -11,14 +12,26 @@ export interface ToastOptions {
 /** Single-line toast above the dock, with an optional action button. */
 export function setupToast(app: OverlayApp) {
   const { shadow, api } = app;
-  Object.assign(api, { toast });
+  Object.assign(api, { toast, placeToast });
 
   const el = shadow.getElementById('ah-toast') as HTMLElement;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
+  /** Above the dock wherever it is; above a card that sits on the dock (Talk & point, Place's send card). Called again when one opens. */
+  function placeToast() {
+    if (el.hidden) return;
+    const dock = shadow.getElementById('ah-dock');
+    const d = dock && !dock.hidden ? dock.getBoundingClientRect() : null;
+    const above = d && d.top > window.innerHeight / 2 && !dock!.classList.contains('vertical');
+    const cards = ['ah-talk', 'ah-place-card'].map((id) => shadow.getElementById(id)).filter((c) => c && !c.hidden).map((c) => c!.getBoundingClientRect()).filter((r) => r.top > window.innerHeight / 2);
+    const floor = cards.length ? Math.min(...cards.map((r) => r.top)) : above ? d!.top : null;
+    el.style.bottom = floor != null ? `${Math.round(window.innerHeight - floor + 10)}px` : '';
+  }
+
   function toast(message: string, opts: ToastOptions = {}) {
     const hasAction = !!(opts.action && opts.onAction);
-    el.innerHTML = `<span>${esc(message)}</span>` + (hasAction ? `<button class="ah-tbtn outline" data-act>${esc(opts.action)}</button>` : '');
+    el.innerHTML = `<span>${esc(message)}</span>` + (hasAction ? `<button class="ah-tbtn quiet" data-act>${opts.action === 'Undo' ? icon('undo', 14) : ''}${esc(opts.action)}</button>` : '');
+    el.classList.toggle('has-action', hasAction);
     if (hasAction) {
       (el.querySelector('[data-act]') as HTMLElement).onclick = () => {
         el.hidden = true;
@@ -26,11 +39,7 @@ export function setupToast(app: OverlayApp) {
       };
     }
     el.hidden = false;
-    // Sit above the dock wherever it is.
-    const dock = shadow.getElementById('ah-dock');
-    const d = dock && !dock.hidden ? dock.getBoundingClientRect() : null;
-    const above = d && d.top > window.innerHeight / 2 && !dock!.classList.contains('vertical');
-    el.style.bottom = above ? `${Math.round(window.innerHeight - d!.top + 10)}px` : '';
+    placeToast();
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => { el.hidden = true; }, opts.ms ?? (hasAction ? 5000 : 3000));
   }

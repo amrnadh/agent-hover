@@ -315,12 +315,18 @@ export interface Placement {
   height: number;
   /** The file's own size, px (video: its frame size). */
   natural?: { width: number; height: number };
-  /** 'on': over the element; 'below': in the space under it. */
-  relation: 'on' | 'below';
+  /**
+   * 'on': over the element; 'below': in the space under it. In the page's layout: 'before' / 'after' the element,
+   * or 'inside' it (its only child).
+   */
+  relation: 'on' | 'below' | 'before' | 'after' | 'inside';
   /** Its top-left corner from the element's top-left ('on'), or from the element's bottom-left ('below'), px. */
   offset: { x: number; y: number };
-  /** The element's size, px. */
+  /** The element's size, px; in the layout, the size of the container it goes in. */
   box: { width: number; height: number };
+  /** In the layout: whether the container lays its children out in a row or a column, and its name. */
+  flow?: 'row' | 'column';
+  container?: string;
   /** Degrees, clockwise. */
   rotation?: number;
   /** Snapped alignment on the element, in words: "top right", "center". */
@@ -341,6 +347,8 @@ function kindOf(mime: string) {
   return mime.startsWith('video/') ? 'video' : mime === 'image/svg+xml' ? 'SVG' : mime === 'image/gif' ? 'GIF' : 'image';
 }
 
+const RELATION: Record<Placement['relation'], string> = { on: 'On', below: 'Below', before: 'Before', after: 'After', inside: 'Inside' };
+
 /** Where one placed asset goes, in words: the spot, its size and look, and where to copy the file. */
 function placementLines(p: Placement): string[] {
   const kind = kindOf(p.mime);
@@ -356,11 +364,17 @@ function placementLines(p: Placement): string[] {
   if (p.relation === 'on') {
     const past = [x < 0 && `${-x}px past its left edge`, y < 0 && `${-y}px past its top edge`, x + p.width > bw && `${Math.round(x + p.width - bw)}px past its right edge`, y + p.height > bh && `${Math.round(y + p.height - bh)}px past its bottom edge`].filter(Boolean);
     out.push(`- Spot: on top of the element. Its top-left corner is ${Math.round(x)}px from the element's left and ${Math.round(y)}px from its top (${pct(x / (bw || 1))} across, ${pct(y / (bh || 1))} down).${past.length ? ` It sticks out ${past.join(' and ')}.` : ''}`);
-  } else {
+  } else if (p.relation === 'below') {
     out.push(`- Spot: in the space below the element, ${Math.round(y)}px under it, ${Math.round(x)}px from its left edge.`);
+  } else {
+    const line = p.flow === 'row' ? 'row' : 'column';
+    const spot = p.relation === 'inside' ? `inside the element, as its content` : `right ${p.relation} the element, as the ${p.relation === 'after' ? 'next' : 'previous'} item in the same ${line}`;
+    out.push(`- Spot: in the page's layout, ${spot}${p.container && p.relation !== 'inside' ? ` (inside ${p.container})` : ''}. The content around it moves to make room; it doesn't sit on top of anything.`);
   }
-  if (p.align) out.push(`- It was aligned ${p.align} ${p.relation === 'on' ? 'on the element' : 'to the element'}.`);
-  out.push(`- Size on the page: ${Math.round(p.width)}×${Math.round(p.height)}px${p.relation === 'on' && bw ? ` (${pct(p.width / bw)} of the element's width)` : ''}; keep the aspect ratio.${p.natural ? ` The file itself is ${Math.round(p.natural.width)}×${Math.round(p.natural.height)}px.` : ''}`);
+  const inLayout = p.relation !== 'on' && p.relation !== 'below';
+  if (p.align && !inLayout) out.push(`- It was aligned ${p.align} ${p.relation === 'on' ? 'on the element' : 'to the element'}.`);
+  const share = p.relation === 'on' && bw ? ` (${pct(p.width / bw)} of the element's width)` : inLayout && bw ? ` (${pct(p.width / bw)} of the container's width)` : '';
+  out.push(`- Size on the page: ${Math.round(p.width)}×${Math.round(p.height)}px${share}; keep the aspect ratio.${p.natural ? ` The file itself is ${Math.round(p.natural.width)}×${Math.round(p.natural.height)}px.` : ''}`);
   if (p.rotation) out.push(`- Rotated ${Math.round(p.rotation)}° clockwise.`);
   if (kind === 'video' && p.video) {
     const attrs = [p.video.autoplay && 'autoplay', p.video.loop && 'loop', p.video.muted && 'muted', 'playsInline'].filter(Boolean).join(', ');
@@ -393,7 +407,7 @@ export function formatPlaceRequest(items: Array<{ facts: PromptFacts; placement:
   const parts = [title, `## What to do\n${what.join('\n')}`];
   items.forEach((it, i) => {
     const head = one ? '## Where it goes' : `## ${i + 1}. ${it.placement.fileName || it.placement.assetPath.split('/').pop()}`;
-    parts.push(`${head}\nOn ${describeTarget(it.facts)}.\n${placementLines(it.placement).join('\n')}\n\n${formatElementSections(it.facts, 3)}`);
+    parts.push(`${head}\n${RELATION[it.placement.relation]} ${describeTarget(it.facts)}.\n${placementLines(it.placement).join('\n')}\n\n${formatElementSections(it.facts, 3)}`);
   });
   parts.push(`## Constraints\n${constraints({ ...items[0].facts, element: { ...items[0].facts.element, isComponent: true } }, [`- Add the ${one ? kindOf(items[0].placement.mime) : 'assets'} only; leave the elements under ${one ? 'it' : 'them'} as they are.`])}`);
   const seen = new Set<string>();

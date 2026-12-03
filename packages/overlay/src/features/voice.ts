@@ -64,6 +64,7 @@ export function setupVoice(app: OverlayApp) {
   const { shadow, api } = app;
   Object.assign(api, {
     voiceSupported, voiceEnabled, setVoiceEnabled, attachVoice, startVoice, stopVoice, markVoice, unmarkVoice,
+    voiceNeedsConsent, giveVoiceConsent,
     isVoiceActive: () => !!active, voiceField: () => active?.field || null,
   });
 
@@ -101,6 +102,18 @@ export function setupVoice(app: OverlayApp) {
       if (typeof Recognition.available === 'function') return (await Recognition.available({ langs: [lang], processLocally: true })) === 'available';
     } catch { /* older browsers */ }
     return false;
+  }
+
+  /**
+   * Whether the first use still has to say where the audio goes (Talk & point asks in its own card, before it
+   * listens, so the question never arrives mid-sentence).
+   */
+  async function voiceNeedsConsent(): Promise<boolean> {
+    if (!voiceEnabled() || readPref(CONSENT_KEY, '') === 'yes') return false;
+    return !(await onDevice(voiceLanguage()));
+  }
+  function giveVoiceConsent() {
+    writePref(CONSENT_KEY, 'yes');
   }
 
   /** A one-time note next to the text box: where the audio goes. Resolves true to go ahead. */
@@ -186,6 +199,9 @@ export function setupVoice(app: OverlayApp) {
       write(a);
     };
     rec.onerror = (e: any) => {
+      // A card that shows the problem itself (Talk & point) takes it; otherwise a toast says it.
+      const shown = !shadow.dispatchEvent(new CustomEvent('ah-voice-error', { detail: { error: e.error, field }, cancelable: true }));
+      if (shown) return;
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') api.toast('Microphone blocked: allow it for this site in the browser, then try again');
       else if (e.error === 'no-speech') api.toast('Didn’t catch that. Click the mic and speak again');
       else if (e.error !== 'aborted') api.toast('Voice input stopped');

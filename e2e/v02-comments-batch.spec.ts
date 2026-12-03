@@ -26,7 +26,12 @@ test.describe('0.2 comments', () => {
 
     await card.locator('[data-act=resolve]').click();
     await expect(card.locator('[data-act=resolve]')).toHaveText('Reopen');
-    // Delete asks once.
+    // Delete asks once, inside the card, in place of the buttons; Cancel goes back.
+    await card.locator('[data-act=delete]').click();
+    await expect(card.locator('.ah-confirm')).toContainText('Delete this comment?');
+    await expect(card.locator('[data-act=resolve]')).toBeHidden();
+    await card.locator('[data-act=delete-no]').click();
+    await expect(card.locator('[data-act=resolve]')).toBeVisible();
     await card.locator('[data-act=delete]').click();
     await card.locator('[data-act=delete-yes]').click();
     await expect(card).toBeHidden();

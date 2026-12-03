@@ -1,6 +1,7 @@
 import { anchorTo, buildCSSSelector, esc, timeAgo } from '../lib/ui.js';
 import { isCovered } from '../lib/dom.js';
 import { icon } from '../lib/icon.js';
+import { glyph } from '../lib/glyph.js';
 import { formatCommentsRequest } from '../lib/prompt-format.js';
 import type { OverlayApp } from '../app/context.js';
 
@@ -188,25 +189,30 @@ export function setupComments(app: OverlayApp) {
     const el = commentElement(c);
     const label = el ? api.nameFor({ isDomElement: true, element: el }) : c.component ? `<${c.component} />` : 'Element no longer on page';
     const file = (c.file || '').split('/').pop();
-    const where = `${esc(label)}${file && !c.draft ? ` · <span class="ah-mono">${esc(file + (c.line ? ':' + c.line : ''))}</span>` : ''}`;
-    const close = `<button class="ah-ibtn" data-act="close" aria-label="Close" title="Close (Esc)">${icon('x')}</button>`;
-    // Laid out like the task card: status line, the note as the title, what it is about underneath.
+    const at = file && !c.draft ? file + (c.line ? ':' + c.line : '') : '';
+    const chip = `<button class="ah-elchip" data-act="open-target" title="${c.file ? 'Open in editor' : ''}"><b>${esc(label)}</b>${at ? `<span>${esc(at)}</span>` : ''}</button>`;
+    const close = `<button class="ah-ibtn close" data-act="close" aria-label="Close" title="Close (Esc)">${icon('x', c.draft ? 14 : 16)}</button>`;
+    card.classList.toggle('ah-write', !!c.draft);
+    // A new comment is a box like Ask; a saved one reads like the task card: status, the note, the element, then
+    // your choices on the right with the main one last. Delete asks inside the card.
     card.innerHTML = c.draft
-      ? `<div class="head"><span class="status">New comment</span>${close}</div>
-         <div class="sub">${where}</div>
-         <textarea id="ah-comment-input" aria-label="Comment" placeholder="Leave a note for yourself or your agent"></textarea>
-         <div class="ah-actions" style="justify-content:flex-end"><button class="ah-ibtn mic" data-act="mic" style="margin-right:auto" title="Speak instead of typing" aria-label="Speak instead of typing" hidden>${icon('mic')}</button><button class="ah-tbtn" data-act="close">Discard</button><button class="ah-tbtn primary" data-act="save">Comment</button></div>`
-      : `<div class="head"><span class="ah-cnum">${numberOf(c)}</span><span class="status">${c.resolved ? 'Resolved' : 'Comment'}</span><span class="time">${esc(timeAgo(c.createdAt))}</span>${close}</div>
+      ? `<div class="ctx"><span class="kind">New comment on</span>${chip}<span class="grow"></span>${close}</div>
+         <textarea id="ah-comment-input" rows="1" aria-label="Comment" placeholder="Leave a note for yourself or your agent"></textarea>
+         <div class="bar"><span class="grow"></span><button class="ah-ibtn mic" data-act="mic" title="Speak instead of typing" aria-label="Speak instead of typing" hidden>${icon('mic')}</button><button class="send" data-act="save" title="Save comment (⌘↵)" aria-label="Save comment">${icon('check', 16)}</button></div>`
+      : `<div class="head">${c.resolved ? glyph('ok') : `<span class="ah-gl pin" aria-label="Comment ${numberOf(c)}">${numberOf(c)}</span>`}<span class="status">${c.resolved ? 'Resolved' : 'Comment'}</span><span class="time">${esc(timeAgo(c.createdAt))}</span>${close}</div>
          <div class="title">${esc(c.text)}</div>
-         <div class="sub">${where}</div>
-         <div class="ah-actions">${c.resolved ? '' : `<button class="ah-tbtn primary" data-act="send">${icon('send', 14)}Send to agent</button>`}<button class="ah-tbtn outline" data-act="resolve">${c.resolved ? 'Reopen' : 'Resolve'}</button><span class="grow"></span>
-           ${confirmDelete === c.id ? `<button class="ah-tbtn danger" data-act="delete-yes">${icon('trash', 14)}Delete?</button>` : `<button class="ah-tbtn quiet" data-act="delete" title="Delete">${icon('trash', 14)}</button>`}</div>`;
+         <div class="sub">${chip}</div>
+         ${confirmDelete === c.id
+           ? `<div class="ah-confirm"><b>Delete this comment?</b><div class="ah-actions"><span class="grow"></span><button class="ah-tbtn" data-act="delete-no">Cancel</button><button class="ah-tbtn danger-fill" data-act="delete-yes">${icon('trash', 14)}Delete</button></div></div>`
+           : `<div class="ah-actions"><button class="ah-tbtn quiet icon" data-act="delete" title="Delete" aria-label="Delete">${icon('trash', 15)}</button><span class="grow"></span><button class="ah-tbtn outline" data-act="resolve">${c.resolved ? 'Reopen' : 'Resolve'}</button>${c.resolved ? '' : `<button class="ah-tbtn primary" data-act="send">${icon('send', 14)}Send to agent</button>`}</div>`}`;
     card.hidden = false;
     positionCard();
     const ta = card.querySelector('textarea') as HTMLTextAreaElement | null;
     if (ta) {
       const mic = card.querySelector('[data-act=mic]') as HTMLElement | null;
       if (mic) api.attachVoice?.(ta, mic);
+      // Grows with the note, like Ask.
+      ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 200) + 'px'; positionCard(); });
       ta.focus();
       ta.onkeydown = (e) => {
         if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); (card.querySelector('[data-act=save]') as HTMLElement).click(); }
@@ -234,6 +240,8 @@ export function setupComments(app: OverlayApp) {
     const act = b.dataset.act;
     if (act === 'close') { closeCommentCard(); return; }
     if (act === 'delete') { confirmDelete = c?.id || null; renderCard(); return; }
+    if (act === 'delete-no') { confirmDelete = null; renderCard(); return; }
+    if (act === 'open-target' && c?.file) { api.openInEditor({ file: c.file, line: c.line || 1 }); return; }
     if (!c) return;
     if (act === 'save') {
       const ta = card.querySelector('textarea') as HTMLTextAreaElement;

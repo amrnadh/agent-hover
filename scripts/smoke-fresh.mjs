@@ -33,6 +33,20 @@ function run(cmd, args, cwd, opts = {}) {
   }
   return r.stdout || '';
 }
+/** npm install, tried again (up to 3 times) when the registry stalls or drops the connection, as it does on CI runners now and then. */
+function npmInstall(args) {
+  for (let attempt = 1; ; attempt++) {
+    const r = spawnSync('npm', ['install', ...args], { cwd: app, env, encoding: 'utf8', shell: win });
+    if (r.status === 0) return;
+    const out = `${r.stdout}\n${r.stderr}`;
+    if (attempt < 3 && /EIDLETIMEOUT|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|socket hang up/.test(out)) {
+      console.log(`  npm install hit a network error; trying again (${attempt + 1} of 3)`);
+      continue;
+    }
+    console.error(r.stdout, r.stderr);
+    throw new Error(`npm install ${args.join(' ')} exited ${r.status}`);
+  }
+}
 const check = (ok, what) => { if (!ok) throw new Error(`expected: ${what}`); console.log(`  ✓ ${what}`); };
 // The same React, Vite and Next.js ranges the demos use.
 const demoPkg = JSON.parse(readFileSync(path.join(root, next ? 'demo-next' : 'demo', 'package.json'), 'utf8'));
@@ -71,9 +85,9 @@ try {
     writeFileSync(path.join(app, 'src', 'main.jsx'), `import { createRoot } from 'react-dom/client';\nfunction App() { return <button id="cta">Hello</button>; }\ncreateRoot(document.getElementById('root')).render(<App />);\n`);
     writeFileSync(path.join(app, '.gitignore'), 'node_modules\n');
   }
-  run('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], app);
+  npmInstall(['--no-audit', '--no-fund', '--loglevel=error']);
   // What `init` would install from npm, here from the tarballs (the new version is not published yet).
-  run('npm', ['install', '-D', '--no-audit', '--no-fund', '--loglevel=error', ...tgz], app);
+  npmInstall(['-D', '--no-audit', '--no-fund', '--loglevel=error', ...tgz]);
 
   step('agent-hover init');
   const initOut = run('npx', ['agent-hover', 'init', '--yes', '--no-install', '--agent', 'claude,cursor,codex,antigravity'], app);

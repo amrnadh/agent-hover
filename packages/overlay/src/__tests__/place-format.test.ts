@@ -50,6 +50,18 @@ describe('formatPlaceRequest', () => {
     expect(below).toContain('in the space below the element, 24px under it');
   });
 
+  it('in the layout: before or after an element, in its row or column, sized against the container', () => {
+    const after = formatPlaceRequest([{ facts, placement: { ...png, relation: 'after', offset: { x: 0, y: 0 }, box: { width: 600, height: 300 }, flow: 'column', container: 'Testimonial', align: 'center' } }]);
+    expect(after).toContain('## Where it goes\nAfter <div> in <StatCard />');
+    expect(after).toContain("in the page's layout, right after the element, as the next item in the same column (inside Testimonial)");
+    expect(after).toContain('20% of the container\'s width');
+    expect(after).not.toContain('aligned center');
+    const before = formatPlaceRequest([{ facts, placement: { ...png, relation: 'before', flow: 'row' } }]);
+    expect(before).toContain('right before the element, as the previous item in the same row');
+    const inside = formatPlaceRequest([{ facts, placement: { ...png, relation: 'inside' } }]);
+    expect(inside).toContain('inside the element, as its content');
+  });
+
   it('several assets become one task, each with its own spot', () => {
     const p = formatPlaceRequest([
       { facts, placement: png },

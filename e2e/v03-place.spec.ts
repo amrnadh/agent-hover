@@ -97,8 +97,14 @@ test.describe('0.3 Place', () => {
     await expect(item).toHaveCount(1);
     await expect(pal).toContainText('1 placed');
 
+    // Send opens a card listing each image and where it goes; its own Send sends.
     await pal.locator('[data-a=send]').click();
+    const sendCard = page.locator('#ah-place-card');
+    await expect(sendCard.locator('.ah-prows li')).toHaveCount(1);
+    await expect(sendCard.locator('.ah-prows li')).toContainText('priya-nair.png');
+    await sendCard.locator('[data-a=send]').click();
     await expect(item).toHaveCount(0);
+    await expect(sendCard).toBeHidden();
     let task: any = null;
     await expect.poll(async () => {
       task = (await api.get('/agent/tasks?limit=20')).tasks.find((t: any) => t.type === 'place' && t.status === 'queued');
@@ -134,13 +140,136 @@ test.describe('0.3 Place', () => {
     await expect(card.locator('.ah-compare img')).toHaveCount(2, { timeout: 10000 });
     await expect(card.locator('.ah-compare .tag.before')).toHaveText('Mock');
     await expect(card.locator('.ah-compare .tag.after')).toHaveText('Built');
+    // The card: status shape, the change waiting for you as the last step, the agent's note, choices on the right.
+    await expect(card.locator('.ah-track-l b')).toHaveText('Your review');
+    await expect(card.locator('.ah-said p')).toHaveText('Added the photo.');
+    for (const b of await card.locator('button').all()) {
+      if (!(await b.isVisible())) continue;
+      const [r, c] = [(await b.boundingBox())!, (await card.boundingBox())!];
+      expect(r.x + r.width, await b.evaluate((n) => n.outerHTML.slice(0, 80))).toBeLessThanOrEqual(c.x + c.width + 0.5);
+    }
+    await page.screenshot({ path: path.join(shotsDir('v0.3'), '03-task-compare.png') });
 
     await card.locator('[data-act=undo]').click();
     await expect(card.locator('.ah-undo li')).toHaveCount(2);
+    // Undo asks inside the card, in place of Keep / Undo / Follow up.
+    await expect(card.locator('[data-act=keep]')).toBeHidden();
+    await page.screenshot({ path: path.join(shotsDir('v0.3'), '03-undo-confirm.png') });
     await card.locator('[data-act=undo-confirm]').click();
     await expect(page.locator('#ah-toast')).toContainText('Undid 2 files');
     expect(fs.existsSync(placed)).toBe(false);
     expect(fs.readFileSync(testimonial, 'utf8')).toBe(original);
+    // Let the hot update land here, not in the next test's page.
+    await expect(page.locator('#testimonial-avatar img')).toHaveCount(0, { timeout: 15000 });
+  });
+
+  test('gaps with Alt; ⌘-drag into the layout; undo, redo, duplicate, the menu; it survives a reload; the send card', async ({ page, request }) => {
+    test.setTimeout(90000);
+    const api = bridge(request);
+    await openDemo(page);
+    await api.post('/agent/presence', { client: 'claude-code' });
+    await page.locator('#customers').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(300);
+    await page.locator('#ah-d-place').click();
+    const pal = page.locator('#ah-d-pal');
+    const item = page.locator('.ah-ph');
+    const inPage = page.locator('img[data-ah-place]');
+    const tag = page.locator('#ah-place-tag');
+
+    const quote = (await page.locator('#customers blockquote').boundingBox())!;
+    await dropFile(page, { x: quote.x + quote.width + 140, y: quote.y + 20 }, 'copperleaf.svg', 'image/svg+xml');
+    await expect(item).toHaveCount(1);
+    await expect(page.locator('#ah-place-frame')).toBeVisible();
+    // Its real size arrives once the file loads, and it re-centres on the drop point: wait for that.
+    await expect.poll(() => item.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    await page.waitForTimeout(150);
+
+    // Hold Alt: the gaps to what's around it, without moving it. Alt doesn't switch Inspect while it does this.
+    const inspect = await page.locator('#ah-d-inspect').getAttribute('aria-pressed');
+    await page.keyboard.down('Alt');
+    await expect(page.locator('#ah-place-dist .ah-measure-pill').first()).toBeVisible();
+    await page.keyboard.up('Alt');
+    await expect(page.locator('#ah-place-dist .ah-measure-pill')).toHaveCount(0);
+    await expect(page.locator('#ah-d-inspect')).toHaveAttribute('aria-pressed', inspect || 'false');
+
+    // ⌘-drag between the quote and the name: a line shows the spot, and on release the page makes room.
+    const cap0 = (await page.locator('#customers figcaption').boundingBox())!;
+    const b = (await page.locator('#ah-place-frame').boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.keyboard.down('ControlOrMeta');
+    await page.mouse.move(quote.x + quote.width / 2, (quote.y + quote.height + cap0.y) / 2, { steps: 8 });
+    await expect(page.locator('#ah-place-ins')).toBeVisible();
+    await expect(tag).toContainText('Insert after');
+    await page.mouse.up();
+    await page.keyboard.up('ControlOrMeta');
+    await expect(inPage).toHaveCount(1);
+    await expect(page.locator('#ah-place-ins')).toBeHidden();
+    await expect(tag).toContainText('In the layout, after');
+    await expect.poll(async () => (await page.locator('#customers figcaption').boundingBox())!.y).toBeGreaterThan(cap0.y + 20);
+    // The quote is centred, so the image is too, as built code would be.
+    const im = (await inPage.boundingBox())!;
+    expect(Math.abs(im.x + im.width / 2 - (quote.x + quote.width / 2))).toBeLessThan(4);
+    await restPointer(page);
+    await page.screenshot({ path: path.join(shotsDir('v0.3'), '02-place-layout.png') });
+
+    // Undo puts it back where it floated; redo puts it in the layout again.
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(inPage).toHaveCount(0);
+    await expect(page.locator('#ah-toast')).toContainText('Undid move into the layout');
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect(inPage).toHaveCount(1);
+
+    // ⌘D duplicates it (floating, a little down and right); right-click for the rest.
+    await page.keyboard.press('ControlOrMeta+d');
+    await expect(item).toHaveCount(2);
+    // The frame moves onto the copy on the next frame.
+    const orig = (await inPage.boundingBox())!;
+    await expect.poll(async () => (await page.locator('#ah-place-frame').boundingBox())!.x - orig.x).toBeGreaterThan(10);
+    const copy = (await page.locator('#ah-place-frame').boundingBox())!;
+    await page.mouse.click(copy.x + copy.width / 2, copy.y + copy.height / 2, { button: 'right' });
+    const menu = page.locator('#ah-place-menu');
+    await expect(menu).toBeVisible();
+    await expect(menu).toContainText('Put it in the layout');
+    await menu.locator('[data-pm=rm]').click();
+    await expect(item).toHaveCount(1);
+    await expect(page.locator('#ah-toast')).toContainText('Removed');
+
+    // A reload keeps it, in the layout, until it's sent or cleared.
+    await page.waitForTimeout(400);
+    await page.reload();
+    await page.waitForSelector('#agent-hover-root');
+    await expect(page.locator('#ah-toast')).toContainText('1 placed image restored', { timeout: 10000 });
+    await expect(inPage).toHaveCount(1);
+    await expect(pal).toContainText('1 placed');
+
+    // The send card: each image with where it goes, a note, ⌘↵ sends.
+    await pal.locator('[data-a=send]').click();
+    const card = page.locator('#ah-place-card');
+    await expect(card.locator('.ah-prows li')).toHaveCount(1);
+    await expect(card.locator('.ah-prows li')).toContainText('In the layout, after');
+    // The toast from the reload moves above the card instead of covering it.
+    const [toastBox, cardBox] = [(await page.locator('#ah-toast').boundingBox())!, (await card.boundingBox())!];
+    expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(cardBox.y + 1);
+    await page.screenshot({ path: path.join(shotsDir('v0.3'), '04-place-send.png') });
+    await card.locator('#ah-place-input').fill('Keep it small');
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(card).toBeHidden();
+    await expect(inPage).toHaveCount(0);
+    let task: any = null;
+    await expect.poll(async () => {
+      task = (await api.get('/agent/tasks?limit=20')).tasks.find((t: any) => t.type === 'place' && t.status === 'queued');
+      return !!task;
+    }).toBe(true);
+    created.push(task.id);
+    expect(task.payload.prompt).toContain("in the page's layout, right after the element");
+    expect(task.payload.prompt).toContain('Keep it small');
+    // Sent: nothing comes back on the next reload.
+    await page.waitForTimeout(400);
+    await page.reload();
+    await page.waitForSelector('#agent-hover-root');
+    await page.waitForTimeout(800);
+    await expect(item).toHaveCount(0);
   });
 
   test('a file that is not an image or video is refused; Esc leaves the image, then closes the palette', async ({ page }) => {
