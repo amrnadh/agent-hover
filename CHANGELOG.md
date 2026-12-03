@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Drag it anywhere: it snaps to the edges and centers of what's around it, with guide lines (hold ⌥ to move freely; arrow keys nudge it). Pull a corner to resize, drag the round handle to rotate (Shift: 15° steps), and align it on the element under it from the dock.
   - Place several at once. Each can have up to four versions to switch between, plus alt text and a note. Remove one with **Delete**, the × on its frame, or the dock.
   - Placed images live in Agent Hover's own layer and stay with the element under them as the page scrolls; your page isn't changed until the agent does it. A tag under the image says where it sits ("On `<StatCard />`, 24px from its left, 10px from its top, top right").
+  - **Gaps.** While you drag, pink lines show the distance to what's around the image. Hold **Alt** over an image to see them without moving it.
+  - **Put it in the layout.** Hold **⌘** (Ctrl) while dragging: a blue line shows where it would go between elements, and on release the page makes room for it. The agent is told it goes before or after that element in its row or column. Drag it out again to float it.
+  - **Undo and redo** every change with **⌘Z** and **⇧⌘Z**. **⌘D** duplicates. Right-click an image to replace it, duplicate it, change its order (**[** and **]**), move it into or out of the layout, or remove it. Removing shows an Undo.
+  - **Survives a reload.** Placed images come back after a reload or a hot update, until you send or clear them. They're kept in this browser only.
+  - **Send opens a card** listing each image with its size and where it goes. Add a note (or speak it), remove any you don't want, and send with **⌘↵**.
   - Send stages each file in `.agent-hover/place/` and gives your agent one task: for each image, the element it sits on, its offset from that element's edges, size, rotation, alignment, alt text, and where to copy the file (your public folder, or wherever the project keeps images). The mocks leave the page once sent.
   - **Compare shows Mock and Built.** Undo also removes the files the agent copied in.
   - Bridge: `POST /api/place/assets` (the file's type is checked from its bytes; up to 50 MB), `publicDir` in `/api/health`, API level 3. A staged file leaves once no task uses it.
