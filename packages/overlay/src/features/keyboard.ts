@@ -61,6 +61,8 @@ export function setupKeyboard(app: OverlayApp) {
       return;
     }
     if (typing || e.defaultPrevented) return;
+    // Place, while it's open, takes its own keys first: Alt (gaps), ⌘Z / ⇧⌘Z, ⌘D, ⌘↵, Delete, arrows, [ ].
+    if (api.placeKey?.(e)) return;
 
     if (e.key === 'Alt' && !e.repeat) {
       e.preventDefault();
@@ -78,8 +80,6 @@ export function setupKeyboard(app: OverlayApp) {
       return;
     }
     if (e.altKey || e.shiftKey && e.key !== '?') return;
-    // A selected placed image takes Delete, the arrows and ⌘↵.
-    if (api.placeKey?.(e)) return;
     // An open task card takes its own keys: K Keep, U Undo, F Follow up, R Try again.
     if (visible('ah-task-card') && api.taskCardKey?.(e.key.toLowerCase())) { e.preventDefault(); return; }
 

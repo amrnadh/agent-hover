@@ -663,17 +663,17 @@ pre.ah-src { margin: 0 16px 14px; padding: 10px; border-radius: 8px; background:
 .ah-compare .tag.before { left: 8px; }
 .ah-compare .tag.after { right: 8px; }
 /* a new comment: a box like Ask */
-#ah-comment-card.ah-write { width: 400px; border-radius: 22px; padding: 6px; gap: 0; }
-#ah-comment-card.ah-write .ctx { display: flex; align-items: center; gap: 6px; padding: 6px 4px 0 12px; min-width: 0; }
-#ah-comment-card.ah-write .kind { font-size: 12px; color: var(--ui-fg-3); white-space: nowrap; }
-#ah-comment-card.ah-write .grow { flex: 1; }
-#ah-comment-card.ah-write .close { width: 26px; height: 26px; border-radius: 999px; color: var(--ui-fg-3); }
-#ah-comment-card.ah-write textarea { min-height: 46px; max-height: 200px; border: 0; border-radius: 0; background: transparent; padding: 10px 12px 6px; font: 15px/1.55 var(--ui-font); }
-#ah-comment-card.ah-write .ah-voice-note { margin: 8px 8px 0; }
-#ah-comment-card.ah-write .bar { display: flex; align-items: center; gap: 4px; padding: 4px; }
-#ah-comment-card.ah-write .mic { width: 32px; height: 32px; border-radius: 999px; }
-#ah-comment-card .send { width: 32px; height: 32px; border: 0; border-radius: 999px; display: grid; place-items: center; cursor: pointer; background: var(--ui-ink); color: var(--ui-on-ink); }
-#ah-comment-card .send:active { transform: scale(0.94); }
+.ah-write { width: 400px; border-radius: 22px; padding: 6px; gap: 0; }
+.ah-write .ctx { display: flex; align-items: center; gap: 6px; padding: 6px 4px 0 12px; min-width: 0; }
+.ah-write .kind { font-size: 12px; color: var(--ui-fg-3); white-space: nowrap; }
+.ah-write .grow { flex: 1; }
+.ah-write .close { width: 26px; height: 26px; border-radius: 999px; color: var(--ui-fg-3); }
+.ah-write textarea { min-height: 46px; max-height: 200px; border: 0; border-radius: 0; background: transparent; padding: 10px 12px 6px; font: 15px/1.55 var(--ui-font); }
+.ah-write .ah-voice-note { margin: 8px 8px 0; }
+.ah-write .bar { display: flex; align-items: center; gap: 4px; padding: 4px; }
+.ah-write .mic { width: 32px; height: 32px; border-radius: 999px; }
+.ah-write .send, #ah-comment-card .send { width: 32px; height: 32px; border: 0; border-radius: 999px; display: grid; place-items: center; cursor: pointer; background: var(--ui-ink); color: var(--ui-on-ink); }
+.ah-write .send:active, #ah-comment-card .send:active { transform: scale(0.94); }
 #ah-comment-card { grid-template-columns: minmax(0, 1fr); }
 #ah-comment-card > * { min-width: 0; }
 .ah-card .close { color: var(--ui-fg-3); }
@@ -694,3 +694,24 @@ pre.ah-src { margin: 0 16px 14px; padding: 10px; border-radius: 8px; background:
 .ah-confirm li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 2px 8px; }
 .ah-confirm li em { margin-left: 0; }
 .ah-confirm li .w { grid-column: 2 / -1; padding-left: 0; }
+/* Place: an image in the page's layout is the page's own copy; ours is a clear box over it to grab. */
+.ah-ph.hit { background: transparent; }
+/* where it would go in the layout (⌘ while dragging) */
+#ah-place-ins { position: fixed; z-index: 5; pointer-events: none; background: var(--ui-select); border-radius: 2px; box-shadow: 0 0 0 2px var(--ui-halo); }
+#ah-place-ins::before, #ah-place-ins::after { content: ""; position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--ui-select); }
+#ah-place-ins.h::before { top: -3px; left: -4px; } #ah-place-ins.h::after { top: -3px; right: -4px; }
+#ah-place-ins.v::before { left: -3px; top: -4px; } #ah-place-ins.v::after { left: -3px; bottom: -4px; }
+.ah-menu button.danger, .ah-menu button.danger .ah-i { color: var(--ui-bad); }
+/* Place's send card: one row per image with where it goes, and a note, like Ask */
+#ah-place-card { width: 420px; }
+#ah-place-card .send:disabled { opacity: 0.28; cursor: default; }
+.ah-prows { list-style: none; margin: 0; padding: 2px 6px 4px; display: grid; gap: 2px; }
+.ah-prows li { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 12px; min-width: 0; }
+.ah-prows li:hover { background: var(--ui-field); }
+.ah-prows .thumb { width: 34px; height: 34px; flex: none; border-radius: 8px; border: 1px solid var(--ui-line-2); background: var(--ui-bg-2) center / contain no-repeat; display: grid; place-items: center; color: var(--ui-fg-3); }
+.ah-prows .where { display: grid; min-width: 0; flex: 1; }
+.ah-prows .where b { font-weight: 500; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ah-prows .where span { font-size: 11.5px; color: var(--ui-fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ah-prows .ah-ibtn { width: 24px; height: 24px; border-radius: 999px; color: var(--ui-fg-3); flex: none; }
+.ah-dest-tag { height: 30px; display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 999px; background: var(--ui-field); color: var(--ui-fg-2); font: 500 12.5px var(--ui-font); white-space: nowrap; }
+.ah-write .hint { display: flex; justify-content: flex-end; gap: 12px; padding: 0 12px 6px; font-size: 11.5px; color: var(--ui-fg-3); }

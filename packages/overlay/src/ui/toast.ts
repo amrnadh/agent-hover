@@ -12,10 +12,21 @@ export interface ToastOptions {
 /** Single-line toast above the dock, with an optional action button. */
 export function setupToast(app: OverlayApp) {
   const { shadow, api } = app;
-  Object.assign(api, { toast });
+  Object.assign(api, { toast, placeToast });
 
   const el = shadow.getElementById('ah-toast') as HTMLElement;
   let timer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Above the dock wherever it is; above a card that sits on the dock (Talk & point, Place's send card). Called again when one opens. */
+  function placeToast() {
+    if (el.hidden) return;
+    const dock = shadow.getElementById('ah-dock');
+    const d = dock && !dock.hidden ? dock.getBoundingClientRect() : null;
+    const above = d && d.top > window.innerHeight / 2 && !dock!.classList.contains('vertical');
+    const cards = ['ah-talk', 'ah-place-card'].map((id) => shadow.getElementById(id)).filter((c) => c && !c.hidden).map((c) => c!.getBoundingClientRect()).filter((r) => r.top > window.innerHeight / 2);
+    const floor = cards.length ? Math.min(...cards.map((r) => r.top)) : above ? d!.top : null;
+    el.style.bottom = floor != null ? `${Math.round(window.innerHeight - floor + 10)}px` : '';
+  }
 
   function toast(message: string, opts: ToastOptions = {}) {
     const hasAction = !!(opts.action && opts.onAction);
@@ -28,15 +39,7 @@ export function setupToast(app: OverlayApp) {
       };
     }
     el.hidden = false;
-    // Sit above the dock wherever it is.
-    const dock = shadow.getElementById('ah-dock');
-    const d = dock && !dock.hidden ? dock.getBoundingClientRect() : null;
-    const above = d && d.top > window.innerHeight / 2 && !dock!.classList.contains('vertical');
-    // The Talk & point card also sits above the dock: go above it.
-    const talk = shadow.getElementById('ah-talk');
-    const t = talk && !talk.hidden ? talk.getBoundingClientRect() : null;
-    const floor = t && t.top > window.innerHeight / 2 ? t.top : above ? d!.top : null;
-    el.style.bottom = floor != null ? `${Math.round(window.innerHeight - floor + 10)}px` : '';
+    placeToast();
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => { el.hidden = true; }, opts.ms ?? (hasAction ? 5000 : 3000));
   }

@@ -18,7 +18,8 @@ export function buildCSSSelector(el: Element | null): string {
       break; // ID is unique enough
     }
     if (curr.parentElement) {
-      const siblings = Array.from(curr.parentElement.children).filter(c => c.tagName === curr!.tagName);
+      // Place's in-layout images are ours, not the app's: they never shift an element's number.
+      const siblings = Array.from(curr.parentElement.children).filter(c => c.tagName === curr!.tagName && !c.hasAttribute?.('data-ah-place'));
       if (siblings.length > 1) {
         const idx = siblings.indexOf(curr) + 1;
         sel += ':nth-of-type(' + idx + ')';

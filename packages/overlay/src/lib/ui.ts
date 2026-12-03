@@ -32,6 +32,33 @@ export function anchorTo(node: HTMLElement, target: Rect, insets: Insets, gap = 
   node.dataset.placement = pos.placement;
 }
 
+/**
+ * A card that belongs to the dock (Talk, Place's send card): above it, centred on it, growing upwards. Below a dock
+ * at the top; beside a vertical one.
+ */
+export function byDock(card: HTMLElement, dock: HTMLElement | null, insets: Insets) {
+  if (card.hidden) return;
+  const d = dock && !dock.hidden ? dock.getBoundingClientRect() : null;
+  const W = window.innerWidth, H = window.innerHeight;
+  const w = card.offsetWidth, h = card.offsetHeight;
+  let left: number;
+  let top: number | null = null;
+  let bottom: number | null = null;
+  if (!d) { left = (W - insets.right - w) / 2; bottom = 24; }
+  else if (dock!.classList.contains('vertical')) {
+    left = d.left > W / 2 ? d.left - w - 12 : d.right + 12;
+    top = Math.max(12, Math.min(d.bottom - h, H - insets.bottom - h - 12));
+  } else {
+    left = d.left + d.width / 2 - w / 2;
+    if (d.top > H / 2) bottom = H - d.top + 12;
+    else top = d.bottom + 12;
+  }
+  left = Math.max(12, Math.min(left, W - insets.right - w - 12));
+  card.style.left = Math.round(left) + 'px';
+  card.style.top = top == null ? 'auto' : Math.round(top) + 'px';
+  card.style.bottom = bottom == null ? 'auto' : Math.round(bottom) + 'px';
+}
+
 /** Place a fixed box over a rect. */
 export function placeBox(node: HTMLElement, r: { left: number; top: number; width: number; height: number }, pad = 0) {
   node.style.left = r.left - pad + 'px';

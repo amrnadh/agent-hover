@@ -91,6 +91,10 @@ export function setupSettingsPanel(app: OverlayApp) {
           <span>Ask about the selection</span><kbd>Enter</kbd>
           <span>Add selection to batch</span><kbd>B</kbd>
           <span>Place an image or video at the selection</span><kbd>P</kbd>
+          <span>Place: put it in the page's layout</span><kbd>Hold ${mod} while dragging</kbd>
+          <span>Place: gaps around an image</span><kbd>Hold Alt</kbd>
+          <span>Place: undo · redo · duplicate</span><kbd>${mod} Z · ${mod} ⇧ Z · ${mod} D</kbd>
+          <span>Place: order · nudge</span><kbd>[ ] · ← → ↑ ↓</kbd>
           <span>Talk &amp; point: hold to talk, tap to keep listening</span><kbd>V</kbd>
           <span>Copy context</span><kbd>${mod} C</kbd>
           <span>Open in editor</span><kbd>O</kbd>

@@ -1,4 +1,4 @@
-import { esc, placeBox, readPref } from '../lib/ui.js';
+import { byDock, esc, placeBox, readPref } from '../lib/ui.js';
 import { icon } from '../lib/icon.js';
 import { prettyAgentName } from '../lib/task-status.js';
 import { formatTalkRequest } from '../lib/prompt-format.js';
@@ -364,28 +364,7 @@ export function setupTalk(app: OverlayApp) {
    * beside a vertical one.
    */
   function position() {
-    if (card.hidden) return;
-    const dock = shadow.getElementById('ah-dock');
-    const d = dock && !dock.hidden ? dock.getBoundingClientRect() : null;
-    const ins = api.insets();
-    const W = window.innerWidth, H = window.innerHeight;
-    const w = card.offsetWidth, h = card.offsetHeight;
-    let left: number;
-    let top: number | null = null;
-    let bottom: number | null = null;
-    if (!d) { left = (W - ins.right - w) / 2; bottom = 24; }
-    else if (dock!.classList.contains('vertical')) {
-      left = d.left > W / 2 ? d.left - w - 12 : d.right + 12;
-      top = Math.max(12, Math.min(d.bottom - h, H - ins.bottom - h - 12));
-    } else {
-      left = d.left + d.width / 2 - w / 2;
-      if (d.top > H / 2) bottom = H - d.top + 12;
-      else top = d.bottom + 12;
-    }
-    left = Math.max(12, Math.min(left, W - ins.right - w - 12));
-    card.style.left = Math.round(left) + 'px';
-    card.style.top = top == null ? 'auto' : Math.round(top) + 'px';
-    card.style.bottom = bottom == null ? 'auto' : Math.round(bottom) + 'px';
+    byDock(card, shadow.getElementById('ah-dock') as HTMLElement | null, api.insets());
   }
 
   // ---------- at the pointer: what a click will do ----------

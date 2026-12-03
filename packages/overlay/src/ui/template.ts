@@ -74,6 +74,10 @@ ${uiCss}
         <div id="ah-place-size" hidden></div>
         <div id="ah-guide-v" class="ah-snap" hidden></div><div id="ah-guide-h" class="ah-snap" hidden></div>
         <div id="ah-place-drop" hidden>Drop to place it here</div>
+        <div id="ah-place-dist" aria-hidden="true"></div>
+        <div id="ah-place-ins" hidden aria-hidden="true"></div>
+        <div id="ah-place-menu" class="ah-menu ah-surface" hidden role="menu" aria-label="Placed image"></div>
+        <div id="ah-place-card" class="ah-card ah-surface ah-write" hidden role="dialog" aria-label="Send placed images"></div>
         <div id="ah-talk-ghost" hidden aria-hidden="true"></div>
         <div id="ah-talk-buddy" hidden aria-hidden="true"></div>
         <div id="ah-talk" class="ah-surface" hidden role="dialog" aria-label="Talk and point"></div>
