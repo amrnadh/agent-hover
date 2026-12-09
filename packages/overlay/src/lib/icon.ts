@@ -47,6 +47,10 @@ const PATHS: Record<string, string> = {
   swap: '<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/>',
   dup: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/>',
   front: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 14V5a1 1 0 0 1 1-1h9"/>',
+  // A dashed picture under two lines of text: behind the text.
+  behind: '<rect x="6.5" y="7" width="11" height="10" rx="2" stroke-dasharray="2.2 2.2"/><path d="M3 9.5h18"/><path d="M3 14.5h18"/>',
+  // A circle half filled: opacity.
+  opacity: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>',
   'to-back': '<rect x="4" y="4" width="12" height="12" rx="2" stroke-dasharray="3 3"/><rect x="8" y="8" width="12" height="12" rx="2"/>',
   'in-layout': '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/><path d="M12 12v9"/>',
   'over-page': '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><rect x="8" y="8" width="9" height="7" rx="1.5"/>',

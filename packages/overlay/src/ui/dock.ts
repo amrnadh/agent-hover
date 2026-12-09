@@ -185,6 +185,8 @@ export function setupDock(app: OverlayApp) {
     if (e.button !== 0) return;
     const target = e.target as Element;
     if (target.closest('button') && !target.closest('.grip')) return;
+    // Fields in the dock (Place's opacity) take the click: focus it, select, drag its own knob.
+    if (target.closest('input, textarea, .ah-opf')) return;
     pointerDown = true;
     dragging = false;
     startX = e.clientX;

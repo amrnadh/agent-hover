@@ -272,6 +272,108 @@ test.describe('0.3 Place', () => {
     await expect(item).toHaveCount(0);
   });
 
+  test('behind the text and opacity: the dock, [ and ], number keys, typing and dragging the number, a reload, the prompt', async ({ page, request }) => {
+    test.setTimeout(60000);
+    const api = bridge(request);
+    await openDemo(page);
+    await api.post('/agent/presence', { client: 'claude-code' });
+    await page.locator('#hero-headline').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(300);
+    await page.locator('#ah-d-place').click();
+    const pal = page.locator('#ah-d-pal');
+    const item = page.locator('.ah-ph');
+    const copy = page.locator('img[data-ah-place]');
+    const tag = page.locator('#ah-place-tag');
+    const behind = pal.locator('[data-a=behind]');
+    const field = pal.locator('#ah-place-op');
+
+    await dropFile(page, await center(page, '#hero-headline'), 'copperleaf.svg', 'image/svg+xml');
+    await expect(item).toHaveCount(1);
+    await expect.poll(() => item.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    await expect(behind).toHaveAttribute('aria-pressed', 'false');
+    await expect(field).toHaveValue('100');
+
+    // Behind the text: a copy goes into the element it sits on, under its content (z-index -1 in its own stack);
+    // ours stays as the hit box, hidden. The tag says so.
+    await behind.click();
+    await expect(behind).toHaveAttribute('aria-pressed', 'true');
+    await expect(copy).toHaveCount(1);
+    const host = await copy.evaluate((im) => {
+      const p = im.parentElement!;
+      return { z: getComputedStyle(im).zIndex, pos: getComputedStyle(im).position, iso: getComputedStyle(p).isolation, events: getComputedStyle(im).pointerEvents, hasHeadline: !!p.querySelector('#hero-headline') || p.id === 'hero-headline' };
+    });
+    expect(host).toEqual({ z: '-1', pos: 'absolute', iso: 'isolate', events: 'none', hasHeadline: true });
+    await expect(item).toHaveClass(/behind/);
+    await expect(tag).toContainText('behind its text');
+    await expect(page.locator('#ah-toast')).toContainText('Behind the text of');
+    // The copy sits exactly where the image was placed.
+    const [a, b] = [(await item.boundingBox())!, (await copy.boundingBox())!];
+    expect(Math.abs(a.x - b.x)).toBeLessThan(2);
+    expect(Math.abs(a.y - b.y)).toBeLessThan(2);
+
+    // Number keys: 4 is 40%, on the copy in the page.
+    await page.keyboard.press('4');
+    await expect(field).toHaveValue('40');
+    await expect.poll(() => copy.evaluate((im) => getComputedStyle(im).opacity)).toBe('0.4');
+    await expect(tag).toContainText('40% opacity');
+    // Type a number: Enter sets it, Esc puts it back.
+    await field.click();
+    await page.keyboard.type('75');
+    await page.keyboard.press('Enter');
+    await expect(field).toHaveValue('75');
+    await field.click();
+    await page.keyboard.type('10');
+    await page.keyboard.press('Escape');
+    await expect(field).toHaveValue('75');
+    await expect.poll(() => copy.evaluate((im) => getComputedStyle(im).opacity)).toBe('0.75');
+    // Drag the icon: right is more, left is less.
+    const grip = (await pal.locator('.ah-opf .knob').boundingBox())!;
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2 - 30, grip.y + grip.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await expect(field).toHaveValue('60');
+    // One undo takes back the whole drag.
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(field).toHaveValue('75');
+
+    // ] brings it back in front: the copy leaves and the element gets its own isolation back. [ sends it behind again.
+    const anchorId = await copy.evaluate((im) => { const p = im.parentElement!; p.setAttribute('data-test-anchor', ''); return p.tagName; });
+    expect(anchorId).toBeTruthy();
+    await page.keyboard.press(']');
+    await expect(copy).toHaveCount(0);
+    await expect(behind).toHaveAttribute('aria-pressed', 'false');
+    expect(await page.locator('[data-test-anchor]').evaluate((p) => (p as HTMLElement).style.isolation)).toBe('');
+    await page.keyboard.press('[');
+    await expect(copy).toHaveCount(1);
+    await restPointer(page);
+    await page.screenshot({ path: path.join(shotsDir('v0.3'), '05-place-behind.png') });
+
+    // A reload keeps both.
+    await page.waitForTimeout(400);
+    await page.reload();
+    await page.waitForSelector('#agent-hover-root');
+    await expect(page.locator('#ah-toast')).toContainText('1 placed image restored', { timeout: 10000 });
+    await expect(copy).toHaveCount(1);
+    await expect.poll(() => copy.evaluate((im) => getComputedStyle(im).opacity)).toBe('0.75');
+
+    // The send card and the prompt say both.
+    await pal.locator('[data-a=send]').click();
+    const card = page.locator('#ah-place-card');
+    await expect(card.locator('.ah-prows li')).toContainText('behind its text, 75% opacity');
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(card).toBeHidden();
+    await expect(copy).toHaveCount(0);
+    let task: any = null;
+    await expect.poll(async () => {
+      task = (await api.get('/agent/tasks?limit=20')).tasks.find((t: any) => t.type === 'place' && t.status === 'queued');
+      return !!task;
+    }).toBe(true);
+    created.push(task.id);
+    expect(task.payload.prompt).toContain("- Layer: behind the element's own content");
+    expect(task.payload.prompt).toContain('- Opacity: 75%.');
+  });
+
   test('a file that is not an image or video is refused; Esc leaves the image, then closes the palette', async ({ page }) => {
     await openDemo(page);
     await page.locator('#ah-d-place').click();
