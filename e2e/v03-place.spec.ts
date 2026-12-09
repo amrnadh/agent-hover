@@ -143,11 +143,14 @@ test.describe('0.3 Place', () => {
     // The card: status shape, the change waiting for you as the last step, the agent's note, choices on the right.
     await expect(card.locator('.ah-track-l b')).toHaveText('Your review');
     await expect(card.locator('.ah-said p')).toHaveText('Added the photo.');
-    for (const b of await card.locator('button').all()) {
-      if (!(await b.isVisible())) continue;
-      const [r, c] = [(await b.boundingBox())!, (await card.boundingBox())!];
-      expect(r.x + r.width, await b.evaluate((n) => n.outerHTML.slice(0, 80))).toBeLessThanOrEqual(c.x + c.width + 0.5);
-    }
+    // Measured in one go: the card can redraw between separate reads (it did in WebKit on CI).
+    const outside = await card.evaluate((c) => {
+      const right = c.getBoundingClientRect().right;
+      return Array.from(c.querySelectorAll('button'))
+        .filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > right + 0.5; })
+        .map((b) => b.outerHTML.slice(0, 80));
+    });
+    expect(outside).toEqual([]);
     await page.screenshot({ path: path.join(shotsDir('v0.3'), '03-task-compare.png') });
 
     await card.locator('[data-act=undo]').click();
