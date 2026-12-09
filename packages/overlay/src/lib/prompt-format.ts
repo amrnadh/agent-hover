@@ -331,6 +331,10 @@ export interface Placement {
   rotation?: number;
   /** Snapped alignment on the element, in words: "top right", "center". */
   align?: string;
+  /** On the element: behind its own content (text, buttons, images) and above its background. */
+  behind?: boolean;
+  /** 0 to 1; left out at 1. */
+  opacity?: number;
   alt?: string;
   video?: { loop: boolean; muted: boolean; autoplay: boolean };
 }
@@ -373,6 +377,8 @@ function placementLines(p: Placement): string[] {
   }
   const inLayout = p.relation !== 'on' && p.relation !== 'below';
   if (p.align && !inLayout) out.push(`- It was aligned ${p.align} ${p.relation === 'on' ? 'on the element' : 'to the element'}.`);
+  if (p.behind && p.relation === 'on') out.push(`- Layer: behind the element's own content (its text, buttons and images) and above its background. Keep that content readable and clickable: for example ${code('isolation: isolate')} on the element, and the ${kind === 'video' ? 'video' : 'image'} absolutely positioned with ${code('z-index: -1')} and ${code('pointer-events: none')}.`);
+  if (p.opacity != null && p.opacity < 1) out.push(`- Opacity: ${Math.round(p.opacity * 100)}%.`);
   const share = p.relation === 'on' && bw ? ` (${pct(p.width / bw)} of the element's width)` : inLayout && bw ? ` (${pct(p.width / bw)} of the container's width)` : '';
   out.push(`- Size on the page: ${Math.round(p.width)}×${Math.round(p.height)}px${share}; keep the aspect ratio.${p.natural ? ` The file itself is ${Math.round(p.natural.width)}×${Math.round(p.natural.height)}px.` : ''}`);
   if (p.rotation) out.push(`- Rotated ${Math.round(p.rotation)}° clockwise.`);

@@ -48,15 +48,21 @@ interface Item {
   alt: string;
   note: string;
   z: number;
+  /** Floating: behind the text of what it sits on (its anchor) and above that element's background. */
+  behind: boolean;
+  /** 0 to 1. */
+  op: number;
   mode: 'free' | 'layout';
   at: At | null;
   atSel: { parent: string; before: string | null } | null;
   /** In the layout: the image in the page, so the page makes room for it. */
   node: HTMLElement | null;
+  /** Behind the text: the image in the page, inside its anchor at z-index -1 (our `el` stays as the hit box). */
+  under: HTMLElement | null;
   /** Where you dropped it (document px), until its real size is known and it can be centered there. */
   drop?: { x: number; y: number };
 }
-type Snap = Array<Omit<Item, 'el' | 'node' | 'drop'>>;
+type Snap = Array<Omit<Item, 'el' | 'node' | 'under' | 'drop'>>;
 interface Ins { at: At; bar: { left: number; top: number; right: number; bottom: number; dir: 'h' | 'v' }; label: string }
 
 /**
@@ -169,23 +175,32 @@ export function setupPlace(app: OverlayApp) {
     const el = document.createElement('div');
     el.className = 'ah-ph';
     layer.appendChild(el);
-    const it: Item = { id, el, versions, active: 0, anchor: null, anchorSel: '', dx: 0, dy: 0, px: 0, py: 0, w: 200, rot: 0, align: null, alt: '', note: '', z: 1, mode: 'free', at: null, atSel: null, node: null };
+    const it: Item = { id, el, versions, active: 0, anchor: null, anchorSel: '', dx: 0, dy: 0, px: 0, py: 0, w: 200, rot: 0, align: null, alt: '', note: '', z: 1, behind: false, op: 1, mode: 'free', at: null, atSel: null, node: null, under: null };
     el.addEventListener('pointerdown', (e) => { if (e.button === 0) startGesture(e, it, 'move'); });
     el.addEventListener('contextmenu', (e) => openMenu(e, it));
     el.addEventListener('pointerenter', () => { hoverId = it.id; if (altDown) drawAltGaps(); });
     el.addEventListener('pointerleave', () => { if (hoverId === it.id) hoverId = null; });
     return it;
   }
-  /** Shows an item as it is now: floating in our layer, or in the page's layout with a hit box over it. */
+  /**
+   * Shows an item as it is now: floating in our layer, behind the text of what it sits on (a copy in the page, our
+   * image hidden but kept as the hit box), or in the page's layout with a hit box over it.
+   */
   function paint(it: Item) {
     const a = it.versions[it.active];
-    it.el.style.zIndex = String(it.z);
+    // Behind the text goes under every image in front, so its hit box does too.
+    it.el.style.zIndex = String(it.behind && it.mode === 'free' ? it.z - 100000 : it.z + 100000);
     if (it.mode === 'free') {
       if (it.node) { it.node.remove(); it.node = null; }
       it.el.classList.remove('hit');
       if (it.el.dataset.src !== a.url) { it.el.replaceChildren(media(a)); it.el.dataset.src = a.url; }
+      (it.el.firstElementChild as HTMLElement | null)?.style.setProperty('opacity', String(it.op));
+      paintUnder(it);
       return;
     }
+    // In the layout there is no text to go behind; floated out again, it starts in front.
+    it.behind = false;
+    paintUnder(it);
     it.el.classList.add('hit');
     if (it.el.dataset.src) { it.el.replaceChildren(); it.el.dataset.src = ''; }
     if (!it.node || it.node.dataset.src !== a.url) {
@@ -194,7 +209,7 @@ export function setupPlace(app: OverlayApp) {
       it.node.setAttribute('data-ah-place', String(it.id));
       it.node.dataset.src = a.url;
     }
-    Object.assign(it.node.style, { display: 'block', flex: 'none', width: it.w + 'px', maxWidth: '100%', height: 'auto', margin: '0', transform: it.rot ? `rotate(${it.rot}deg)` : '' });
+    Object.assign(it.node.style, { display: 'block', flex: 'none', width: it.w + 'px', maxWidth: '100%', height: 'auto', margin: '0', transform: it.rot ? `rotate(${it.rot}deg)` : '', opacity: it.op < 1 ? String(it.op) : '' });
     insertNode(it);
     // In a column, follow the column's own alignment (a centred quote gets a centred image), as built code would.
     const parent = it.node.parentElement;
@@ -217,6 +232,57 @@ export function setupPlace(app: OverlayApp) {
     // Already there (other placed images beside it don't count).
     if (it.node.parentElement === parent && sibling(it.node, 'next') === before) return;
     parent.insertBefore(it.node, before);
+  }
+  /** Elements an image sits behind, with their own inline `isolation` from before, to put back once none does. */
+  const isolated = new Map<HTMLElement, string>();
+  /**
+   * Behind the text: a copy of the image goes inside the element it sits on, absolutely positioned at z-index -1,
+   * and the element becomes its own stacking context (isolation: isolate). The copy then paints over the element's
+   * background and under its content, which is what the agent is asked to build. Anything else: no copy.
+   */
+  function paintUnder(it: Item) {
+    const a = it.versions[it.active];
+    const host = it.mode === 'free' && it.behind && it.anchor?.isConnected && it.anchor instanceof HTMLElement ? it.anchor : null;
+    it.el.classList.toggle('behind', !!host);
+    if (!host) {
+      if (it.under) { it.under.remove(); it.under = null; unisolate(); }
+      return;
+    }
+    if (!it.under || it.under.dataset.src !== a.url) {
+      it.under?.remove();
+      it.under = media(a);
+      it.under.setAttribute('data-ah-place', String(it.id));
+      it.under.setAttribute('aria-hidden', 'true');
+      it.under.dataset.src = a.url;
+    }
+    if (!isolated.has(host)) { isolated.set(host, host.style.isolation); host.style.isolation = 'isolate'; }
+    if (it.under.parentElement !== host) { host.appendChild(it.under); unisolate(); }
+    Object.assign(it.under.style, { position: 'absolute', zIndex: '-1', pointerEvents: 'none', display: 'block', margin: '0', maxWidth: 'none', height: 'auto', width: it.w + 'px', opacity: it.op < 1 ? String(it.op) : '' });
+    placeUnder(it);
+  }
+  /** Puts the page copy exactly where the image is, wherever its containing block turns out to be. */
+  function placeUnder(it: Item) {
+    const u = it.under;
+    if (!u) return;
+    const r = rectOf(it);
+    Object.assign(u.style, { left: '0px', top: '0px', transform: '' });
+    const b = u.getBoundingClientRect();
+    Object.assign(u.style, { left: Math.round(r.left - b.left) + 'px', top: Math.round(r.top - b.top) + 'px', transform: it.rot ? `rotate(${it.rot}deg)` : '' });
+  }
+  /** Gives each element back its own isolation once no image sits behind its text. */
+  function unisolate() {
+    for (const [host, before] of isolated) {
+      if (items.some((i) => i.under?.parentElement === host)) continue;
+      host.style.isolation = before;
+      isolated.delete(host);
+    }
+  }
+  /** Takes an item off the page entirely: our image, and any copy in the page. */
+  function detach(it: Item) {
+    it.el.remove();
+    it.node?.remove();
+    it.under?.remove();
+    it.under = null;
   }
   function setAt(it: Item, at: At) {
     it.at = at;
@@ -269,8 +335,8 @@ export function setupPlace(app: OverlayApp) {
     it.anchor = null;
     it.px = r.left + window.scrollX;
     it.py = r.top + window.scrollY;
-    paint(it);
     reanchor(it);
+    paint(it);
   }
 
   /** Where an image would go in the page's layout for a pointer at (x, y): the container, the spot, and a line to show it. */
@@ -302,7 +368,7 @@ export function setupPlace(app: OverlayApp) {
 
   // ---------- history ----------
   function snap(): Snap {
-    return items.map(({ el: _e, node: _n, drop: _d, ...rest }) => ({ ...rest, versions: rest.versions.slice(), at: rest.at ? { ...rest.at } : null, atSel: rest.atSel ? { ...rest.atSel } : null }));
+    return items.map(({ el: _e, node: _n, under: _u, drop: _d, ...rest }) => ({ ...rest, versions: rest.versions.slice(), at: rest.at ? { ...rest.at } : null, atSel: rest.atSel ? { ...rest.atSel } : null }));
   }
   function remember(s: Snap, label: string) {
     hist.push({ s, label });
@@ -314,7 +380,7 @@ export function setupPlace(app: OverlayApp) {
   function restore(s: Snap) {
     const before = items;
     const keep = new Set(s.map((x) => x.id));
-    for (const it of before) if (!keep.has(it.id)) { it.el.remove(); it.node?.remove(); }
+    for (const it of before) if (!keep.has(it.id)) detach(it);
     items = s.map((x) => {
       const it = before.find((i) => i.id === x.id) || makeItem(x.id, x.versions);
       Object.assign(it, { ...x, versions: x.versions.slice(), at: x.at ? { ...x.at } : null, atSel: x.atSel ? { ...x.atSel } : null });
@@ -346,6 +412,7 @@ export function setupPlace(app: OverlayApp) {
   }
   /** After any change: the dock, the send card, the frame, and what's kept for a reload. */
   function changed() {
+    unisolate();
     renderPal();
     renderCard();
     api.requestLayout();
@@ -415,8 +482,7 @@ export function setupPlace(app: OverlayApp) {
   function removeItem(it: Item | null, opts: { undoable?: boolean } = {}) {
     if (!it) return;
     if (opts.undoable !== false) commit('remove');
-    it.el.remove();
-    it.node?.remove();
+    detach(it);
     items = items.filter((i) => i !== it);
     if (activeId === it.id) activeId = null;
     closePop();
@@ -427,7 +493,7 @@ export function setupPlace(app: OverlayApp) {
   function clearAll(label = 'clear') {
     if (!items.length) return;
     commit(label);
-    items.forEach((i) => { i.el.remove(); i.node?.remove(); });
+    items.forEach(detach);
     items = [];
     activeId = null;
     closePop();
@@ -439,7 +505,7 @@ export function setupPlace(app: OverlayApp) {
     commit('duplicate');
     const r = rectOf(it);
     const c = makeItem(seq++, it.versions.slice());
-    Object.assign(c, { active: it.active, w: it.w, rot: it.rot, alt: it.alt, z: maxZ() + 1 });
+    Object.assign(c, { active: it.active, w: it.w, rot: it.rot, alt: it.alt, z: maxZ() + 1, behind: it.behind, op: it.op });
     c.el.dataset.sized = '1';
     items.push(c);
     float(c, { left: r.left + 16, top: r.top + 16 });
@@ -474,6 +540,33 @@ export function setupPlace(app: OverlayApp) {
     it.z = front ? maxZ() + 1 : Math.min(...items.map((i) => i.z)) - 1;
     paint(it);
     changed();
+  }
+  /** [ and ]: one step through the other images; past the backmost, [ goes behind the text, and ] comes back in front. */
+  function step(it: Item, back: boolean) {
+    if (it.mode !== 'free') return;
+    const peers = items.filter((i) => i !== it && i.mode === 'free' && i.behind === it.behind);
+    if (back ? peers.some((i) => i.z < it.z) : peers.some((i) => i.z > it.z)) { order(it, !back); return; }
+    if (back !== it.behind) setBehind(it, back);
+  }
+  /** Behind the text of what it sits on (above that element's background), or back in front of the page. */
+  function setBehind(it: Item, on: boolean) {
+    if (it.mode !== 'free' || it.behind === on) return;
+    if (on && !it.anchor?.isConnected) { api.toast('Move it onto an element first: there is no text here to go behind'); return; }
+    commit(on ? 'behind the text' : 'in front');
+    it.behind = on;
+    // Behind: nearest the text of the images behind it. In front: just above the page, under the other images.
+    it.z = on ? maxZ() + 1 : Math.min(...items.map((i) => i.z)) - 1;
+    paint(it);
+    changed();
+    api.toast(on ? `Behind the text of ${name(it.anchor!)}` : 'In front of the page', { ms: 1800 });
+  }
+  /** Opacity in percent, 0 to 100. Callers commit first, and call changed() once they're done (not on every step of a drag). */
+  function setOpacity(it: Item, pct: number) {
+    it.op = Math.max(0, Math.min(100, Math.round(pct))) / 100;
+    paint(it);
+    const f = pal.querySelector('#ah-place-op') as HTMLInputElement | null;
+    if (f && shadow.activeElement !== f) { f.value = String(Math.round(it.op * 100)); f.style.width = f.value.length + 'ch'; }
+    api.requestLayout();
   }
   /** In the layout ↔ floating over the page, from the menu. */
   function switchMode(it: Item) {
@@ -513,7 +606,8 @@ export function setupPlace(app: OverlayApp) {
   }
   /**
    * Place's keys while it's open: Alt shows the gaps around an image, ⌘Z / ⇧⌘Z undo and redo, ⌘D duplicates,
-   * ⌘↵ opens the send card (sends from it), Delete removes, arrows nudge (Shift: 10px), [ and ] change the order.
+   * ⌘↵ opens the send card (sends from it), Delete removes, arrows nudge (Shift: 10px), [ and ] change the order
+   * (past the backmost image, behind the text), 1–9 set the opacity to 10–90% and 0 to 100%.
    */
   function placeKey(e: KeyboardEvent): boolean {
     if (!isPlaceOpen()) return false;
@@ -536,7 +630,13 @@ export function setupPlace(app: OverlayApp) {
     if (mod && e.key === 'Enter' && items.length) { e.preventDefault(); if (cardOpen) void send(); else openCard(); return true; }
     if (mod || e.altKey || !it) return false;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeItem(it); return true; }
-    if (e.key === ']' || e.key === '[') { if (it.mode === 'free') order(it, e.key === ']'); return true; }
+    if (e.key === ']' || e.key === '[') { step(it, e.key === '['); return true; }
+    if (/^[0-9]$/.test(e.key) && !e.shiftKey) {
+      const pct = e.key === '0' ? 100 : +e.key * 10;
+      if (Math.round(it.op * 100) !== pct) { commit('opacity'); setOpacity(it, pct); changed(); }
+      api.toast(`Opacity ${pct}%`, { ms: 1200 });
+      return true;
+    }
     if (e.key.startsWith('Arrow') && it.mode === 'free') {
       e.preventDefault();
       if (!e.repeat) commit('nudge');
@@ -559,6 +659,8 @@ export function setupPlace(app: OverlayApp) {
     placeBtn.setAttribute('aria-pressed', String(shown));
     pal.hidden = !shown;
     if (!shown) { api.renderDock?.(); return; }
+    // Typing an opacity: rebuilding would take the field away mid-number.
+    if (opField() && shadow.activeElement === opField()) return;
     const it = act();
     const send = items.length
       ? `<span class="placed">${items.length} placed</span><button class="ah-tbtn primary send" data-a="send" data-tip="${esc(sendTip())}" data-key="⌘↵" ${sending ? 'disabled' : ''}>${icon('send', 14)}<span class="lbl">${api.destination().kind === 'agent' ? 'Send' : 'Copy'}</span></button>`
@@ -573,9 +675,12 @@ export function setupPlace(app: OverlayApp) {
       const vers = it.versions.map((v, i) => `<button class="pt sm" data-v="${i}" aria-pressed="${i === it.active}" data-tip="Version ${i + 1} · ${esc(v.name)}" aria-label="Version ${i + 1}" style="background-image:url('${v.url}')"></button>`).join('')
         + (it.versions.length < MAX_VERSIONS ? `<button class="ah-ibtn sm" data-a="version" data-tip="Try another version here" aria-label="Add a version">${icon('plus', 14)}</button>` : '');
       const free = it.mode === 'free';
+      const pct = Math.round(it.op * 100);
       pal.innerHTML = `<button class="ah-ibtn" data-a="back" data-tip="Add another image" aria-label="Add another image">${icon('back', 14)}</button><span class="vers">${vers}</span><span class="ah-sep"></span>
         ${free ? `<button class="ah-ibtn" data-a="align" data-tip="${it.align ? 'Aligned ' + esc(ALIGN_LABEL[it.align]) : 'Align on what it sits on'}" aria-label="Align" aria-pressed="${popKind === 'align'}">${icon('align')}</button>` : ''}
         <button class="ah-ibtn" data-a="rotate" data-tip="Rotate 90°" aria-label="Rotate">${icon('rotate')}${it.rot ? `<span class="deg">${it.rot}°</span>` : ''}</button>
+        ${free ? `<button class="ah-ibtn" data-a="behind" aria-label="Behind the text" aria-pressed="${it.behind}" data-tip="${it.behind ? 'Bring it in front of the text' : `Put it behind the text${it.anchor?.isConnected ? ' of ' + esc(name(it.anchor)) : ''}`}" data-key="${it.behind ? ']' : '['}">${icon('behind')}</button>` : ''}
+        <label class="ah-opf" data-tip="Opacity · drag the icon, or click and type" data-key="1–9, 0"><span class="knob">${icon('opacity', 15)}</span><input id="ah-place-op" value="${pct}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Opacity, percent" style="width:${String(pct).length}ch"><span class="pct">%</span></label><span class="ah-sep"></span>
         <button class="ah-tbtn" data-a="alt" aria-pressed="${popKind === 'alt'}" data-tip="Alt text">${it.alt ? 'Alt ✓' : 'Alt'}</button>
         <button class="ah-tbtn" data-a="note" aria-pressed="${popKind === 'note'}" data-tip="A note for the agent">${it.note ? 'Note ✓' : 'Note'}</button>
         <button class="ah-ibtn" data-a="dup" data-tip="Duplicate" data-key="⌘D" aria-label="Duplicate">${icon('dup', 15)}</button>
@@ -584,6 +689,70 @@ export function setupPlace(app: OverlayApp) {
     api.renderDock?.();
   }
   function sendTip() { const d = api.destination(); return d.kind === 'agent' ? `Send to ${prettyAgentName(d.client)}` : 'Copy the prompt'; }
+  const opField = () => pal.querySelector('#ah-place-op') as HTMLInputElement | null;
+
+  // Opacity, as in design tools: drag the icon left or right (1% per 2px, Shift: steps of 10), or click the number
+  // and type (Enter or leaving the field sets it, Esc puts it back, ↑ ↓ step by 1, Shift by 10).
+  let scrub: { it: Item; x: number; from: number; moved: boolean; cursor: string } | null = null;
+  pal.addEventListener('pointerdown', (e) => {
+    const g = (e.target as Element).closest('.ah-opf .knob');
+    const it = act();
+    if (!g || !it || e.button !== 0) return;
+    e.preventDefault();
+    scrub = { it, x: e.clientX, from: Math.round(it.op * 100), moved: false, cursor: document.documentElement.style.cursor };
+    (g as HTMLElement).setPointerCapture?.(e.pointerId);
+    document.documentElement.style.cursor = 'ew-resize';
+  });
+  pal.addEventListener('pointermove', (e) => {
+    if (!scrub) return;
+    const d = (e.clientX - scrub.x) / 2;
+    if (!scrub.moved && Math.abs(d) < 1) return;
+    if (!scrub.moved) { commit('opacity'); scrub.moved = true; }
+    let v = scrub.from + d;
+    if (e.shiftKey) v = Math.round(v / 10) * 10;
+    setOpacity(scrub.it, v);
+  });
+  const endScrub = () => {
+    if (!scrub) return;
+    const { moved, cursor } = scrub;
+    scrub = null;
+    document.documentElement.style.cursor = cursor;
+    if (moved) changed();
+  };
+  pal.addEventListener('pointerup', endScrub);
+  pal.addEventListener('pointercancel', endScrub);
+  // Clicking in selects the whole number, so typing replaces it. Safari drops that selection on the click's
+  // mouseup, so the first mouseup after focusing is ignored.
+  let justFocused = false;
+  pal.addEventListener('focusin', (e) => { if ((e.target as Element).id === 'ah-place-op') { (e.target as HTMLInputElement).select(); justFocused = true; } });
+  pal.addEventListener('mouseup', (e) => { if (justFocused && (e.target as Element).id === 'ah-place-op') e.preventDefault(); justFocused = false; });
+  pal.addEventListener('input', (e) => { const f = e.target as HTMLInputElement; if (f.id === 'ah-place-op') f.style.width = Math.max(1, f.value.length) + 'ch'; });
+  /** Sets what was typed (a number from 0 to 100); anything else puts the field back. */
+  function applyTyped(f: HTMLInputElement) {
+    const it = act();
+    if (!it) return;
+    const v = parseInt(f.value, 10);
+    if (!Number.isNaN(v) && Math.max(0, Math.min(100, v)) !== Math.round(it.op * 100)) { commit('opacity'); setOpacity(it, v); persist(); renderCard(); }
+    f.value = String(Math.round(it.op * 100));
+    f.style.width = f.value.length + 'ch';
+  }
+  pal.addEventListener('keydown', (e) => {
+    const f = e.target as HTMLInputElement;
+    if (f.id !== 'ah-place-op') return;
+    const it = act();
+    if (e.key === 'Enter') { e.preventDefault(); applyTyped(f); f.blur(); renderPal(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (it) f.value = String(Math.round(it.op * 100)); f.blur(); renderPal(); }
+    else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && it) {
+      e.preventDefault();
+      commit('opacity');
+      setOpacity(it, Math.round(it.op * 100) + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 10 : 1));
+      f.value = String(Math.round(it.op * 100));
+      f.style.width = f.value.length + 'ch';
+      f.select();
+      persist();
+    }
+  });
+  pal.addEventListener('focusout', (e) => { const f = e.target as HTMLInputElement; if (f.id === 'ah-place-op') { applyTyped(f); setTimeout(renderPal); } });
 
   let palDrag: { a: Asset; x: number; y: number; moved: boolean } | null = null;
   pal.addEventListener('pointerdown', (e) => {
@@ -603,6 +772,7 @@ export function setupPlace(app: OverlayApp) {
     if (a === 'close') { if (items.length) { clearAll('remove all'); api.toast('Removed all', { action: 'Undo', onAction: undo }); } open = false; renderPal(); }
     if (a === 'version' || a === 'align' || a === 'alt' || a === 'note') { togglePop(a, b); return; }
     if (a === 'rotate' && it) { commit('rotate'); it.rot = (it.rot + 90) % 360; paint(it); changed(); }
+    if (a === 'behind' && it) setBehind(it, !it.behind);
     if (a === 'dup') duplicate(it);
     if (a === 'del') removeItem(it);
     if (a === 'undo') undo();
@@ -670,7 +840,8 @@ export function setupPlace(app: OverlayApp) {
     const inLayout = it.mode === 'layout';
     menu.innerHTML = `<button data-pm="replace" role="menuitem">${icon('swap', 15)}Replace image…</button>`
       + `<button data-pm="dup" role="menuitem">${icon('dup', 15)}Duplicate<kbd>⌘D</kbd></button><hr>`
-      + (inLayout ? '' : `<button data-pm="front" role="menuitem">${icon('front', 15)}Bring forward<kbd>]</kbd></button><button data-pm="back" role="menuitem">${icon('to-back', 15)}Send backward<kbd>[</kbd></button>`)
+      + (inLayout ? '' : `<button data-pm="front" role="menuitem">${icon('front', 15)}Bring forward<kbd>]</kbd></button><button data-pm="back" role="menuitem">${icon('to-back', 15)}Send backward<kbd>[</kbd></button>`
+        + `<button data-pm="behind" role="menuitem">${icon('behind', 15)}${it.behind ? 'Bring in front of the text' : 'Put behind the text'}</button>`)
       + `<button data-pm="mode" role="menuitem">${icon(inLayout ? 'over-page' : 'in-layout', 15)}${inLayout ? 'Float it over the page' : 'Put it in the layout'}<kbd>⌘ drag</kbd></button><hr>`
       + `<button data-pm="rm" role="menuitem" class="danger">${icon('trash', 15)}Remove<kbd>⌫</kbd></button>`;
     menu.hidden = false;
@@ -689,18 +860,21 @@ export function setupPlace(app: OverlayApp) {
     const a = b.dataset.pm;
     if (a === 'replace') pick('replace');
     if (a === 'dup') duplicate(it);
-    if (a === 'front' || a === 'back') order(it, a === 'front');
+    if (a === 'front' || a === 'back') step(it, a === 'back');
+    if (a === 'behind') setBehind(it, !it.behind);
     if (a === 'mode') switchMode(it);
     if (a === 'rm') removeItem(it);
   });
 
   // ---------- gestures: move (with snapping, or into the layout with ⌘), resize, rotate ----------
-  function snapTargets(except?: Element | null): DOMRect[] {
+  /** What an image snaps to: the page's boxes, never its own copy in the page (in the layout, or behind the text). */
+  function snapTargets(it?: Item): DOMRect[] {
+    const own = new Set([it?.node, it?.under].filter(Boolean));
     const out: DOMRect[] = [];
     const vh = window.innerHeight;
     for (const el of Array.from(document.body.querySelectorAll('*'))) {
       if (out.length > 600) break;
-      if (el === except || (el as HTMLElement).closest?.('#agent-hover-root')) continue;
+      if (own.has(el as HTMLElement) || (el as HTMLElement).closest?.('#agent-hover-root')) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 12 || r.height < 12 || r.bottom < -200 || r.top > vh + 200) continue;
       out.push(r);
@@ -752,7 +926,7 @@ export function setupPlace(app: OverlayApp) {
       g.moved = true;
       // Dragged out of the layout: it floats again, and the page closes the gap.
       if (g.kind === 'move' && it.mode === 'layout') { const r = rectOf(it); float(it, r); g.left = r.left; g.top = r.top; }
-      if (g.kind === 'move') g.targets = snapTargets(it.node);
+      if (g.kind === 'move') g.targets = snapTargets(it);
     }
     delete it.drop;
     if (g.kind === 'move') {
@@ -816,7 +990,12 @@ export function setupPlace(app: OverlayApp) {
       it.anchor = null;
       setAt(it, g.ins.at);
       paint(it);
-    } else reanchor(it);
+    } else {
+      reanchor(it);
+      // Behind the text follows what it now sits on; over empty space there is no text to go behind.
+      if (it.behind && !it.anchor) { it.behind = false; api.toast('In front again: there is no text here to go behind'); }
+      if (it.behind || it.under) paint(it);
+    }
     remember(g.before, g.kind === 'resize' ? 'resize' : g.kind === 'rotate' ? 'rotate' : g.ins ? 'move into the layout' : 'move');
     changed();
   });
@@ -864,7 +1043,7 @@ export function setupPlace(app: OverlayApp) {
   function drawAltGaps() {
     const it = items.find((i) => i.id === hoverId) || act();
     if (!it || gesture) return;
-    drawGaps(it, snapTargets(it.node));
+    drawGaps(it, snapTargets(it));
   }
   function showIns(ins: Ins | null) {
     if (!ins) { insBar.hidden = true; return; }
@@ -897,8 +1076,10 @@ export function setupPlace(app: OverlayApp) {
       // The page re-rendered (hot update): find what it sat on again, and put a layout image back.
       if (it.mode === 'free' && it.anchor && !it.anchor.isConnected) { const a = find(it.anchorSel); if (a) it.anchor = a; }
       if (it.mode === 'layout' && it.node && !it.node.isConnected) insertNode(it);
+      if (it.behind && it.mode === 'free' && (!it.under?.isConnected || it.under.parentElement !== it.anchor)) paintUnder(it);
       const r = rectOf(it);
       Object.assign(it.el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: it.mode === 'layout' ? r.height + 'px' : '', transform: it.rot ? `rotate(${it.rot}deg)` : '' });
+      if (it.under) placeUnder(it);
     }
     if (cardOpen) byDock(card, $('ah-dock'), api.insets());
     const it = act();
@@ -926,7 +1107,7 @@ export function setupPlace(app: OverlayApp) {
     const r = rectOf(it);
     const a = it.versions[it.active];
     const h = it.mode === 'layout' ? r.height : it.el.offsetHeight || r.height;
-    const base = { fileName: a.name, width: Math.round(r.width), height: Math.round(h), natural: a.natural, rotation: it.rot || undefined, align: it.align ? ALIGN_LABEL[it.align] : undefined, alt: a.mime.startsWith('video/') ? undefined : it.alt, video: a.mime.startsWith('video/') ? { loop: true, muted: true, autoplay: true } : undefined };
+    const base = { fileName: a.name, width: Math.round(r.width), height: Math.round(h), natural: a.natural, rotation: it.rot || undefined, align: it.align ? ALIGN_LABEL[it.align] : undefined, alt: a.mime.startsWith('video/') ? undefined : it.alt, video: a.mime.startsWith('video/') ? { loop: true, muted: true, autoplay: true } : undefined, opacity: it.op < 1 ? it.op : undefined };
     if (it.mode === 'layout' && it.node?.parentElement) {
       const parent = it.node.parentElement;
       const prev = sibling(it.node, 'prev'), next = sibling(it.node, 'next');
@@ -939,7 +1120,7 @@ export function setupPlace(app: OverlayApp) {
     }
     if (it.anchor && it.anchor.isConnected) {
       const b = it.anchor.getBoundingClientRect();
-      return { ...base, relation: 'on', offset: { x: Math.round(r.left - b.left), y: Math.round(r.top - b.top) }, box: { width: Math.round(b.width), height: Math.round(b.height) }, anchor: it.anchor };
+      return { ...base, relation: 'on', offset: { x: Math.round(r.left - b.left), y: Math.round(r.top - b.top) }, box: { width: Math.round(b.width), height: Math.round(b.height) }, behind: it.behind && !!it.under ? true : undefined, anchor: it.anchor };
     }
     // In empty space: describe it against the nearest element above it.
     const above = Array.from(document.body.querySelectorAll('*')).filter((el) => !(el as HTMLElement).closest?.('#agent-hover-root')).map((el) => ({ el, b: el.getBoundingClientRect() }))
@@ -958,6 +1139,8 @@ export function setupPlace(app: OverlayApp) {
     else s = `On ${n}, ${p.offset.x < 0 ? `${-p.offset.x}px past its left edge` : `${p.offset.x}px from its left`}, ${p.offset.y < 0 ? `${-p.offset.y}px past its top edge` : `${p.offset.y}px from its top`}`;
     if (it.align && it.mode === 'free') s += `, ${ALIGN_LABEL[it.align]}`;
     if (it.rot) s += `, rotated ${it.rot}°`;
+    if (it.under) s += ', behind its text';
+    if (it.op < 1) s += `, ${Math.round(it.op * 100)}% opacity`;
     return s;
   }
 
@@ -1028,12 +1211,14 @@ export function setupPlace(app: OverlayApp) {
       const g = c.getContext('2d')!;
       g.drawImage(base, 0, 0);
       for (const it of list) {
-        if (it.mode !== 'free') continue;
+        // In the layout or behind the text, the image is in the page, so it is in the capture already.
+        if (it.mode !== 'free' || it.under) continue;
         const m = it.el.firstElementChild as CanvasImageSource | null;
         if (!m) continue;
         const r = rectOf(it), h = it.el.offsetHeight || r.height;
         if (r.left > b.right || r.left + r.width < b.left || r.top > b.bottom || r.top + h < b.top) continue;
         g.save();
+        g.globalAlpha = it.op;
         g.translate((r.left - b.left + r.width / 2) * k, (r.top - b.top + h / 2) * k);
         g.rotate((it.rot * Math.PI) / 180);
         g.drawImage(m, (-r.width / 2) * k, (-h / 2) * k, r.width * k, h * k);
@@ -1090,7 +1275,7 @@ export function setupPlace(app: OverlayApp) {
       const kind = list.every((i) => i.versions[i.active].mime.startsWith('video/')) ? 'video' : 'image';
       const display = list.length === 1 ? `Place ${kind} · ${anchorEl ? name(anchorEl) : 'page'}` : `Place ${list.length} ${kind}s`;
       // The mocks leave once sent, so the built images never show twice; there's nothing left to undo.
-      list.forEach((i) => { i.el.remove(); i.node?.remove(); });
+      list.forEach(detach);
       items = items.filter((i) => !list.includes(i));
       activeId = null;
       open = false;
@@ -1150,7 +1335,7 @@ export function setupPlace(app: OverlayApp) {
       void Promise.all(list.map(async (it): Promise<StoredItem> => ({
         id: it.id, versions: await Promise.all(it.versions.map(async (a) => ({ bytes: await bytesOf(a.file), mime: a.mime, name: a.name }))), active: it.active,
         anchorSel: it.anchor?.isConnected ? it.anchorSel : '', dx: it.dx, dy: it.dy, px: it.px, py: it.py, w: it.w, rot: it.rot,
-        align: it.align, alt: it.alt, note: it.note, z: it.z, mode: it.mode, atSel: it.mode === 'layout' && it.atSel ? { ...it.atSel, row: !!it.at?.row } : null,
+        align: it.align, alt: it.alt, note: it.note, z: it.z, behind: it.behind, op: it.op, mode: it.mode, atSel: it.mode === 'layout' && it.atSel ? { ...it.atSel, row: !!it.at?.row } : null,
       }))).then((out) => { if (gen === saveGen) return savePlaced(pageKey(), out); }).catch(() => {});
     }, 250);
   }
@@ -1170,7 +1355,7 @@ export function setupPlace(app: OverlayApp) {
     for (const s of saved) {
       const versions = s.versions.map((v) => assetOf(new File([v.bytes], v.name, { type: v.mime })));
       const it = makeItem(s.id, versions);
-      Object.assign(it, { active: Math.min(s.active, versions.length - 1), dx: s.dx, dy: s.dy, px: s.px, py: s.py, w: s.w, rot: s.rot, align: s.align, alt: s.alt, note: s.note, z: s.z, anchorSel: s.anchorSel });
+      Object.assign(it, { active: Math.min(s.active, versions.length - 1), dx: s.dx, dy: s.dy, px: s.px, py: s.py, w: s.w, rot: s.rot, align: s.align, alt: s.alt, note: s.note, z: s.z, behind: !!s.behind, op: s.op ?? 1, anchorSel: s.anchorSel });
       it.el.dataset.sized = '1';
       it.anchor = find(s.anchorSel);
       const parent = s.mode === 'layout' && s.atSel ? find(s.atSel.parent) : null;

@@ -22,6 +22,10 @@ export interface StoredItem {
   alt: string;
   note: string;
   z: number;
+  /** Behind the text of what it sits on (absent in saves from before 0.3). */
+  behind?: boolean;
+  /** 0 to 1 (absent: 1). */
+  op?: number;
   mode: 'free' | 'layout';
   atSel: { parent: string; before: string | null; row: boolean } | null;
 }

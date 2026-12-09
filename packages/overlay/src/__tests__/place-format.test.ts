@@ -42,6 +42,25 @@ describe('formatPlaceRequest', () => {
     expect(p.indexOf('## What to do')).toBeLessThan(p.indexOf('## Where it goes'));
   });
 
+  it('behind the text and opacity: said only when set, and behind only on an element', () => {
+    const plain = formatPlaceRequest([{ facts, placement: png }]);
+    expect(plain).not.toContain('- Layer:');
+    expect(plain).not.toContain('- Opacity:');
+    const set = formatPlaceRequest([{ facts, placement: { ...png, behind: true, opacity: 0.6 } }]);
+    expect(set).toContain("- Layer: behind the element's own content (its text, buttons and images) and above its background.");
+    expect(set).toContain('`isolation: isolate` on the element, and the image absolutely positioned with `z-index: -1` and `pointer-events: none`');
+    expect(set).toContain('- Opacity: 60%.');
+    // Layer and opacity come after where it goes and before its size, so they read as part of the spot.
+    expect(set.indexOf('- Spot:')).toBeLessThan(set.indexOf('- Layer:'));
+    expect(set.indexOf('- Opacity:')).toBeLessThan(set.indexOf('- Size on the page:'));
+    // Full opacity says nothing; in the layout or below an element, there's no text to be behind.
+    expect(formatPlaceRequest([{ facts, placement: { ...png, opacity: 1 } }])).not.toContain('- Opacity:');
+    expect(formatPlaceRequest([{ facts, placement: { ...png, relation: 'after', behind: true, flow: 'row' } }])).not.toContain('- Layer:');
+    expect(formatPlaceRequest([{ facts, placement: { ...png, relation: 'below', behind: true } }])).not.toContain('- Layer:');
+    const video = formatPlaceRequest([{ facts, placement: { ...png, mime: 'video/mp4', fileName: 'loop.mp4', behind: true } }]);
+    expect(video).toContain('the video absolutely positioned');
+  });
+
   it('says when it sticks out of the element, and describes a spot below it', () => {
     const out = formatPlaceRequest([{ facts, placement: { ...png, offset: { x: -10, y: 180 } } }]);
     expect(out).toContain('10px past its left edge');
