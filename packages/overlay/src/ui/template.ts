@@ -22,6 +22,8 @@ ${uiCss}
         <div id="ah-layer-markers"></div>
         <div id="ah-layer-pins"></div>
         <div id="ah-layer-place"></div>
+        <div id="ah-layer-motion"></div>
+        <div id="ah-motion-draw" hidden aria-hidden="true"></div>
         <div id="ah-layer-talk"></div>
         <div id="ah-layer-scope"></div>
 
@@ -78,6 +80,8 @@ ${uiCss}
         <div id="ah-place-ins" hidden aria-hidden="true"></div>
         <div id="ah-place-menu" class="ah-menu ah-surface" hidden role="menu" aria-label="Placed image"></div>
         <div id="ah-place-card" class="ah-card ah-surface ah-write" hidden role="dialog" aria-label="Send placed images"></div>
+        <div id="ah-motion-pop" class="ah-surface" hidden role="dialog" aria-label="Motion options"></div>
+        <div id="ah-motion-card" class="ah-card ah-surface ah-write" hidden role="dialog" aria-label="Send motion"></div>
         <div id="ah-talk-ghost" hidden aria-hidden="true"></div>
         <div id="ah-talk-buddy" hidden aria-hidden="true"></div>
         <div id="ah-talk" class="ah-surface" hidden role="dialog" aria-label="Talk and point"></div>
@@ -92,6 +96,8 @@ ${uiCss}
           <button class="ah-ibtn" id="ah-d-comment" data-tip="Comment" data-key="C" aria-pressed="false" aria-label="Comment mode">${icon('comment')}</button>
           <button class="ah-ibtn" id="ah-d-place" data-tip="Place an image or video" data-key="P" aria-pressed="false" aria-label="Place an image or video">${icon('image')}</button>
           <div id="ah-d-pal" class="ah-pal" hidden role="group" aria-label="Place"></div>
+          <button class="ah-ibtn" id="ah-d-motion" data-tip="Animate an element" data-key="M" aria-pressed="false" aria-label="Motion">${icon('motion')}<span class="count" id="ah-d-motion-count" hidden>0</span></button>
+          <div id="ah-d-mpal" class="ah-pal" hidden role="group" aria-label="Motion"></div>
           <button class="ah-ibtn" id="ah-d-tasks" data-tip="Tasks" data-key="T" aria-pressed="false" aria-label="Tasks">${icon('tasks')}<span class="ah-dot pulse warn working" id="ah-d-tasks-dot" hidden></span></button>
           <button class="ah-ibtn" id="ah-d-batch" hidden data-tip="Batch" data-key="B" aria-pressed="false" aria-label="Batch">${icon('layers')}<span class="count" id="ah-d-batch-count" hidden>0</span></button>
           <span class="ah-sep"></span>

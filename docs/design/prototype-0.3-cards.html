@@ -401,17 +401,63 @@ figure.inl.ghost { opacity: 0.35; }
 .prompt b { color: var(--ui-fg); font-weight: 600; }
 .demo-dock { position: relative; display: inline-flex; }
 .demo-dock .dock { position: relative; left: auto; bottom: auto; transform: none; }
+
+/* motion (next) */
+.pal .pbtn.dd { height: 30px; padding: 0 6px 0 10px; border-radius: 8px; font-size: 12.5px; gap: 3px; color: var(--ui-fg); }
+.pal .pbtn.dd .i:last-child { color: var(--ui-fg-3); }
+.pal .pbtn.dd[aria-expanded="true"] { background: var(--ui-hover); }
+.pal .pbtn.dd .i:first-child { color: var(--ui-fg-2); margin-right: 3px; }
+.pal .mhint { font-size: 12.5px; color: var(--ui-fg-2); padding: 0 8px; white-space: nowrap; }
+.ov .mpop { position: absolute; z-index: 9; background: var(--ui-bg); border: 1px solid var(--ui-line); border-radius: 14px; box-shadow: var(--ui-shadow); padding: 8px; font: 13px var(--font-ui); color: var(--ui-fg); animation: rise 0.14s cubic-bezier(0.2, 0, 0, 1); }
+.mpop .mh { padding: 2px 6px 8px; font-size: 11.5px; color: var(--ui-fg-3); display: flex; justify-content: space-between; gap: 12px; }
+.fxgrid { display: grid; grid-template-columns: repeat(4, 78px); gap: 4px; }
+.fx { border: 0; background: transparent; border-radius: 10px; padding: 7px 4px 6px; display: grid; justify-items: center; gap: 6px; cursor: pointer; color: var(--ui-fg-2); font: 500 11.5px var(--font-ui); }
+.fx:hover { background: var(--ui-hover); color: var(--ui-fg); }
+.fx[aria-pressed="true"], .ease[aria-pressed="true"] { background: var(--ui-bg-3); color: var(--ui-fg); box-shadow: inset 0 0 0 1px var(--ui-line-2); }
+.fx .demo { width: 48px; height: 34px; border-radius: 7px; background: var(--ui-bg-2); display: grid; place-items: center; overflow: hidden; }
+.fx .demo i { width: 20px; height: 13px; border-radius: 3px; background: var(--ui-fg-3); display: block; }
+.fx .demo .i { color: var(--ui-fg-2); }
+/* Each tile shows where it starts (dashed) and where it ends (solid). */
+.fx .demo { position: relative; }
+.fx .demo[data-fx]::before { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 13px; margin: -6.5px 0 0 -10px; border-radius: 3px; border: 1px dashed var(--ui-fg-3); box-sizing: border-box; }
+.fx .demo[data-fx="fade"]::before { display: none; } .fx .demo[data-fx="fade"] i { opacity: 0.4; }
+.fx .demo[data-fx="rise"]::before { transform: translateY(8px); }
+.fx .demo[data-fx="slide"]::before { transform: translateX(-12px); }
+.fx .demo[data-fx="scale"]::before { transform: scale(1.35); } .fx .demo[data-fx="scale"] i { transform: scale(0.75); }
+.fx .demo[data-fx="pop"]::before { transform: scale(0.55); border-style: solid; border-color: var(--ui-bg-2); } .fx .demo[data-fx="pop"] i { box-shadow: 0 0 0 3px var(--ui-bg-2), 0 0 0 4px var(--ui-fg-3); }
+.fx .demo[data-fx="blur"]::before { display: none; } .fx .demo[data-fx="blur"] i { filter: blur(2px); }
+.mtime { width: 300px; display: grid; gap: 12px; padding: 8px 8px 10px; }
+.mtime .r { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 8px; }
+.mtime .lab { font-size: 12px; color: var(--ui-fg-2); }
+.mtime .why { font-size: 12px; color: var(--ui-fg-3); line-height: 1.45; }
+.mtime .opf { justify-self: start; background: var(--ui-bg-2); padding-right: 10px; }
+.mtime .opf .u { margin-left: 3px; }
+.mtime .seg { justify-self: start; }
+.eases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.ease { border: 0; background: transparent; border-radius: 8px; padding: 6px 2px 5px; display: grid; justify-items: center; gap: 4px; font: 500 11px var(--font-ui); color: var(--ui-fg-2); cursor: pointer; }
+.ease:hover { background: var(--ui-hover); color: var(--ui-fg); }
+.ease svg { width: 26px; height: 20px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.ease svg .ax { stroke: var(--ui-line-2); stroke-width: 1; }
+.ov svg.mpath { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.mpath .halo { stroke: var(--halo); stroke-width: 5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.mpath .ln { stroke: var(--sel); stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.mpath .chev { stroke: var(--sel); stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.mpath .pt { fill: var(--sel-on); stroke: var(--sel); stroke-width: 2; }
+.mpath .rest { fill: var(--sel); stroke: var(--halo); stroke-width: 2; }
+.ov .mbadge { position: absolute; width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; background: var(--ui-ink); color: var(--ui-on-ink); box-shadow: 0 0 0 2px var(--halo), 0 2px 6px rgba(0, 0, 0, 0.2); cursor: pointer; }
+.spec .mpop { position: relative; }
+.spec .mtag { font: 500 11px/1 var(--font-ui); padding: 5px 8px; border-radius: 6px; background: var(--ui-ink); color: var(--ui-on-ink); }
 </style>
 
 <header class="top"><div class="top-in">
-  <b>Agent Hover 0.3 · prototype</b>
-  <nav><a href="#talk">Talk &amp; point</a><a href="#place">Place</a><a href="#cards">All cards</a></nav>
+  <b>Agent Hover · prototype</b>
+  <nav><a href="#talk">Talk &amp; point</a><a href="#place">Place</a><a href="#motion">Motion</a><a href="#cards">All cards</a></nav>
   <div class="seg" role="group" aria-label="Theme"><button data-th="light">Light</button><button data-th="dark">Dark</button><button data-th="system" aria-pressed="true">System</button></div>
 </div></header>
 
 <main>
-<h1>Talk &amp; point, Place, and one card system</h1>
-<p class="lede">A working prototype to review before building. Both demos below run on a fake app. Nothing is sent anywhere; speech is simulated, so the words appear on their own while you hold <kbd>Space</kbd>.</p>
+<h1>Talk &amp; point, Place, Motion, and one card system</h1>
+<p class="lede">A working prototype to review before building. The demos below run on a fake app. Nothing is sent anywhere; speech is simulated, so the words appear on their own while you hold <kbd>Space</kbd>.</p>
 
 <!-- ================= TALK ================= -->
 <section id="talk">
@@ -481,6 +527,32 @@ figure.inl.ghost { opacity: 0.35; }
   </div></div>
   <h3>Place states</h3>
   <div class="gal" id="placeStates"></div>
+</section>
+
+<!-- ================= MOTION ================= -->
+<section id="motion">
+  <h2><span class="new">Next</span>Motion</h2>
+  <div class="cols">
+    <p class="lede">Choose an element, pick how it moves or draw the path it takes, and choose when it plays. It plays on the page as you change it, and your agent gets exact values instead of “make it slide in nicely”.</p>
+    <ol class="notes">
+      <li><b>Motion</b> in the dock (<kbd>M</kbd>), then click an element. It gets <b>Rise</b> straight away and plays it, so there is always something to change from.</li>
+      <li><b>How it moves:</b> one of six effects, or <b>Draw a path</b> (<kbd>D</kbd>). Drag away from the element to send it along the path, or toward it to bring it in. Only the shape and direction are kept, never how fast you drew. <kbd>Shift</kbd> draws a straight line.</li>
+      <li><b>When it plays:</b> on load, the first time it scrolls into view, on hover, or with the scroll.</li>
+      <li><b>Timing</b> shows the duration and easing. Change them only if you want to; delay and repeat are in there too.</li>
+      <li><b>Play</b> (<kbd>R</kbd>) runs it again. The tag under the element says exactly what the agent will be told.</li>
+      <li>Animate several elements, then <b>Send</b>: one card, one task. <kbd>⌘Z</kbd> and <kbd>⇧⌘Z</kbd> undo and redo.</li>
+    </ol>
+  </div>
+  <div class="try">Try:
+    <button class="btn-s" id="mPath">Bring the avatar in along a curve</button>
+    <button class="btn-s" id="mReset">Start over</button>
+  </div>
+  <div class="stage-wrap"><div class="stage" id="motionStage" tabindex="0" aria-label="Motion demo">
+    <div class="bbar"><span class="dots"><i></i><i></i><i></i></span><span class="url">localhost:5173</span></div>
+    <div class="vp"><div class="host"></div><div class="ov"></div></div>
+  </div></div>
+  <h3>Motion states</h3>
+  <div class="gal" id="motionStates"></div>
 </section>
 
 <!-- ================= CARDS ================= -->
@@ -581,6 +653,11 @@ figure.inl.ghost { opacity: 0.35; }
   <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></symbol>
   <symbol id="i-retry" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></symbol>
   <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16h10"/></symbol>
+  <symbol id="i-motion" viewBox="0 0 24 24"><path d="M3 17c3.5 0 4.5-10 9-10s4.5 6 8 6"/><circle cx="20" cy="13" r="1.2" fill="currentColor"/><path d="M3 21h4"/><path d="M3 13h2"/></symbol>
+  <symbol id="i-draw" viewBox="0 0 24 24"><path d="M3 19c2-6 6-1 8-6s5-7 10-6"/><path d="m18 4 3 3-3 3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a.5.5 0 0 0 .77.42l11.5-7.5a.5.5 0 0 0 0-.84L7.77 4.08A.5.5 0 0 0 7 4.5z"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M10 2h4"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
 </defs></svg>
 
 <script>
@@ -847,12 +924,12 @@ function toast(ov, html, ms = 2600) {
   if (ms) setTimeout(() => t.remove(), ms);
   return t;
 }
-function dockHtml(extra = '') {
+function dockHtml(extra = '', motion = false) {
   return `<div class="dock" role="toolbar" aria-label="Agent Hover">
     <button class="ib" data-d="mark" title="Claude Code connected">${I('mark', 18)}<span class="dot"></span></button><span class="sep"></span>
     <button class="ib" data-d="inspect" aria-pressed="false" title="Inspect (Alt) · hold Space to talk">${I('pointer')}</button>
     <button class="ib" data-d="comment" aria-pressed="false" title="Comment (C)">${I('comment')}</button>
-    <button class="ib" data-d="place" aria-pressed="false" title="Place an image or video (P)">${I('image')}</button>${extra}
+    <button class="ib" data-d="place" aria-pressed="false" title="Place an image or video (P)">${I('image')}</button>${motion ? `<button class="ib" data-d="motion" aria-pressed="false" title="Motion (M)">${I('motion')}</button>` : ''}${extra}
     <button class="ib" data-d="tasks" title="Tasks (T)">${I('tasks')}</button><span class="sep"></span>
     <button class="ib" data-d="more" title="More">${I('more')}</button></div>`;
 }
@@ -1494,6 +1571,425 @@ function dockHtml(extra = '') {
     render(); toast(ov, `${I('behind', 15)}<span>Behind the text of Hero · 60%</span>`, 2400); stage.focus();
   };
   fresh();
+})();
+
+/* =====================================================================
+   MOTION (next): pick an effect or draw a path, choose when it plays,
+   preview it on the page, send exact values.
+   ===================================================================== */
+const EFFECTS = {
+  fade: { name: 'Fade', say: 'fades in (opacity 0 → 1)', kf: [{ opacity: 0 }, { opacity: 1 }] },
+  rise: { name: 'Rise', say: 'fades in while moving up 24px into place', kf: [{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }] },
+  slide: { name: 'Slide in', say: 'fades in while sliding 40px in from the left', kf: [{ opacity: 0, transform: 'translateX(-40px)' }, { opacity: 1, transform: 'none' }] },
+  scale: { name: 'Scale up', say: 'fades in while growing from 90% to full size', kf: [{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'none' }] },
+  pop: { name: 'Pop', say: 'pops in: grows from 60% past full size to 106%, then settles', kf: [{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'scale(1.06)', offset: 0.7 }, { opacity: 1, transform: 'none' }] },
+  blur: { name: 'Blur in', say: 'fades in from an 8px blur to sharp', kf: [{ opacity: 0, filter: 'blur(8px)' }, { opacity: 1, filter: 'none' }] },
+};
+const TRIGGERS = {
+  load: { name: 'On load', sub: 'When the page opens', say: 'when the page loads' },
+  view: { name: 'In view', sub: 'The first time it scrolls into view', say: 'the first time it scrolls into view' },
+  hover: { name: 'On hover', sub: 'While the pointer is over it; reverses when it leaves', say: 'on hover, reversing when the pointer leaves' },
+  scroll: { name: 'With scroll', sub: 'Follows the scroll while it passes through the screen', say: 'linked to scrolling: its progress follows the scroll position while it passes through the viewport' },
+};
+const EASES = {
+  smooth: { name: 'Smooth', sub: 'Fast, then settles', css: 'cubic-bezier(0.16, 1, 0.3, 1)', word: 'ease-out', d: 'M2 18C5 5 10 2 24 2' },
+  gentle: { name: 'Gentle', sub: 'Slow, fast, slow', css: 'cubic-bezier(0.65, 0, 0.35, 1)', word: 'ease-in-out', d: 'M2 18C11 18 15 2 24 2' },
+  bouncy: { name: 'Bouncy', sub: 'Overshoots, then settles', css: 'cubic-bezier(0.34, 1.56, 0.64, 1)', word: 'overshoot', d: 'M2 18C6 -6 13 -3 24 2' },
+  linear: { name: 'Linear', sub: 'One speed', css: 'linear', word: 'linear', d: 'M2 18L24 2' },
+};
+const REPEATS = { once: 'Once', loop: 'Loop', yoyo: 'Back and forth' };
+const easeSvg = (k) => `<svg viewBox="0 0 26 20" aria-hidden="true"><path class="ax" d="M2 18H24"/><path d="${EASES[k].d}"/></svg>`;
+const whatLabel = (m) => (m.path ? 'Path' : EFFECTS[m.effect].name);
+const timingShort = (m) => (m.trigger === 'scroll' ? `With scroll · ${EASES[m.ease].name}` : `${m.dur} ms · ${EASES[m.ease].name}`);
+/** The tag under the element: everything the agent will be told, in a line. */
+function motionTag(m) {
+  const what = m.path ? (m.path.arrive ? 'Arrives along the path' : 'Travels along the path') : EFFECTS[m.effect].name;
+  const parts = [what, TRIGGERS[m.trigger].name];
+  if (m.trigger !== 'scroll') parts.push(`${m.dur} ms`);
+  parts.push(EASES[m.ease].name);
+  if (m.delay && m.trigger !== 'scroll') parts.push(`${m.delay} ms delay`);
+  if (canRepeat(m) && m.repeat !== 'once') parts.push(REPEATS[m.repeat].toLowerCase());
+  return parts.join(' · ');
+}
+const canRepeat = (m) => m.trigger === 'load' || m.trigger === 'view';
+/** A small picture for the send card: a curve for an effect, a looser one for a drawn path. */
+const motionThumb = (m) => svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="8" fill="#eef1f3"/><path d="${m.path ? 'M8 31c4-14 10-2 13-12s7-9 11-10' : 'M8 28c8 0 9-16 16-16s6 6 8 6'}" fill="none" stroke="#3b4148" stroke-width="2.2" stroke-linecap="round"/><circle cx="${m.path ? 32 : 32}" cy="${m.path ? 9 : 18}" r="2.6" fill="#3b4148"/></svg>`);
+/** The avatar's curve in the demo and the gallery, in px from where it rests. */
+const AV_PTS = [{ x: 300, y: -175 }, { x: 225, y: -222 }, { x: 125, y: -205 }, { x: 58, y: -130 }, { x: 20, y: -48 }, { x: 0, y: 0 }];
+
+/* ---------- paths: drawn points → a smooth SVG path ---------- */
+const r1 = (n) => Math.round(n);
+function rdp(pts, eps) {
+  if (pts.length < 3) return pts;
+  const [a, b] = [pts[0], pts[pts.length - 1]];
+  const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  let max = 0, at = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const d = Math.abs((b.y - a.y) * pts[i].x - (b.x - a.x) * pts[i].y + b.x * a.y - b.y * a.x) / L;
+    if (d > max) { max = d; at = i; }
+  }
+  return max > eps ? [...rdp(pts.slice(0, at + 1), eps).slice(0, -1), ...rdp(pts.slice(at), eps)] : [a, b];
+}
+function pathD(pts) {
+  if (pts.length === 2) return `M${r1(pts[0].x)} ${r1(pts[0].y)} L${r1(pts[1].x)} ${r1(pts[1].y)}`;
+  let d = `M${r1(pts[0].x)} ${r1(pts[0].y)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    d += ` C${r1(p1.x + (p2.x - p0.x) / 6)} ${r1(p1.y + (p2.y - p0.y) / 6)} ${r1(p2.x - (p3.x - p1.x) / 6)} ${r1(p2.y - (p3.y - p1.y) / 6)} ${r1(p2.x)} ${r1(p2.y)}`;
+  }
+  return d;
+}
+const measurer = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+const probe = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+probe.setAttribute('style', 'position:absolute;width:0;height:0;overflow:hidden');
+probe.appendChild(measurer); document.body.appendChild(probe);
+function samples(d, n = 48) {
+  measurer.setAttribute('d', d);
+  const L = measurer.getTotalLength();
+  return Array.from({ length: n + 1 }, (_, i) => measurer.getPointAtLength((L * i) / n));
+}
+/** Keyframes for an element: the effect, or offsets along its path (its resting place is 0 0 on the path). */
+function keyframesOf(m) {
+  if (!m.path) return EFFECTS[m.effect].kf;
+  return samples(m.path.d).map((p) => ({ transform: `translate(${p.x}px, ${p.y}px)` }));
+}
+
+(function motionDemo() {
+  const stage = $('#motionStage'), ov = $('.ov', stage);
+  let items, selN, hist, fut, pop, drawing, drawMode, hover, sendOpen, sent, hinted;
+  const nodes = () => $$('.host [data-c]', stage).filter((n) => !n.matches('.app-main'));
+  const nodeOf = (n) => nodes()[n];
+  const itemOf = (n) => items.find((i) => i.n === n);
+  const sel = () => (selN == null ? null : itemOf(selN));
+  /** Where an element rests, whatever its preview is doing (offsets ignore transforms). */
+  function restRect(node) {
+    const vp = $('.vp', stage); let x = 0, y = 0, n = node;
+    while (n && n !== vp) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+    return { left: x, top: y, width: node.offsetWidth, height: node.offsetHeight, right: x + node.offsetWidth, bottom: y + node.offsetHeight };
+  }
+  const snap = () => JSON.stringify(items);
+  function commit(label) { hist.push({ s: snap(), label, sel: selN }); fut = []; }
+  function undo() { const h = hist.pop(); if (!h) return; fut.push({ s: snap(), label: h.label, sel: selN }); items = JSON.parse(h.s); if (!itemOf(selN)) selN = items.length && h.sel != null && itemOf(h.sel) ? h.sel : null; stopAll(); render(); const t = toast(ov, `<span>Undid ${h.label}</span><button class="pbtn quiet">Redo <kbd>⇧⌘Z</kbd></button>`); $('button', t).onclick = redo; }
+  function redo() { const f = fut.pop(); if (!f) return; hist.push({ s: snap(), label: f.label, sel: selN }); items = JSON.parse(f.s); if (!itemOf(selN)) selN = null; stopAll(); render(); toast(ov, `<span>Redid ${f.label}</span>`, 1500); }
+
+  function fresh() {
+    items = []; selN = null; hist = []; fut = []; pop = null; drawing = null; drawMode = false; hover = null; sendOpen = false; sent = null;
+    mountApp(stage);
+    ov.innerHTML = dockHtml('<div class="pal" id="mpal"></div>', true).replace('data-d="motion" aria-pressed="false"', 'data-d="motion" aria-pressed="true"')
+      + '<div class="lay"></div><div class="popslot"></div><div class="cardslot"></div>';
+    $$('.dock .ib', ov).forEach((b) => b.onclick = () => (b.dataset.d === 'motion' ? toast(ov, '<span>Motion stays on in this demo</span>', 1200) : toast(ov, '<span>Not part of this demo</span>', 1200)));
+    render();
+  }
+
+  /* ---------- playing it on the page ---------- */
+  const running = new Map();
+  function stop(n) { running.get(n)?.cancel(); running.delete(n); }
+  function stopAll() { running.forEach((a) => a.cancel()); running.clear(); }
+  function play(m, opts = {}) {
+    const node = nodeOf(m.n); if (!node) return;
+    stop(m.n);
+    const scroll = m.trigger === 'scroll';
+    const repeat = canRepeat(m) && !opts.once ? m.repeat : 'once';
+    const a = node.animate(keyframesOf(m), {
+      duration: scroll ? 2400 : m.dur,
+      delay: scroll ? 0 : m.delay,
+      easing: EASES[m.ease].css,
+      iterations: repeat === 'once' ? 1 : Infinity,
+      direction: opts.reverse ? 'reverse' : repeat === 'yoyo' ? 'alternate' : 'normal',
+      fill: 'backwards',
+    });
+    running.set(m.n, a);
+    a.onfinish = () => running.delete(m.n);
+    if (scroll && !opts.quiet) toast(ov, `${I('motion', 15)}<span>With scroll it follows the scroll; here it plays as if you scrolled past</span>`, 2600);
+  }
+
+  /* ---------- changes ---------- */
+  function choose(n) {
+    pop = null;
+    if (!itemOf(n)) {
+      commit('add motion');
+      items.push({ n, effect: 'rise', path: null, trigger: 'view', dur: 600, ease: 'smooth', delay: 0, repeat: 'once' });
+      if (!hinted) { hinted = true; toast(ov, `${I('motion', 15)}<span>Rise added · pick another effect, or draw a path <kbd>D</kbd></span>`, 3200); }
+    }
+    selN = n; hover = null; render(); play(sel());
+  }
+  function set(m, patch, label) {
+    commit(label);
+    Object.assign(m, patch);
+    render(); play(m);
+  }
+  function removeSel() {
+    const m = sel(); if (!m) return;
+    commit('remove motion'); stop(m.n);
+    items = items.filter((i) => i !== m); selN = null; pop = null; render();
+    toast(ov, `<span>Motion removed from ${esc(nodeOf(m.n).dataset.c)}</span><button class="pbtn quiet">${I('undo', 14)}Undo</button>`, 3000).querySelector('button').onclick = undo;
+  }
+
+  /* ---------- drawing a path ---------- */
+  function setDrawMode(on) {
+    drawMode = on && !!sel(); pop = null;
+    stage.style.cursor = drawMode ? 'crosshair' : '';
+    render();
+  }
+  function finishPath(pts, straight) {
+    const m = sel(); if (!m) return;
+    const node = nodeOf(m.n); stop(m.n);
+    const r = restRect(node), c = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    let p = straight ? [pts[0], pts[pts.length - 1]] : rdp(pts, 2.5);
+    const len = p.reduce((s, q, i) => (i ? s + Math.hypot(q.x - p[i - 1].x, q.y - p[i - 1].y) : 0), 0);
+    if (len < 16) { toast(ov, '<span>Drag a little further to draw a path</span>', 1600); return; }
+    // The end nearer the element is where it rests: draw toward it to bring it in, away from it to send it off.
+    const dist = (q) => Math.hypot(q.x - c.x, q.y - c.y);
+    const arrive = dist(p[p.length - 1]) < dist(p[0]);
+    const anchor = arrive ? p[p.length - 1] : p[0];
+    p = p.map((q) => ({ x: q.x - anchor.x, y: q.y - anchor.y }));
+    commit('path');
+    Object.assign(m, { path: { d: pathD(p), arrive }, dur: Math.max(m.dur, 1000), ease: m.ease === 'smooth' ? 'gentle' : m.ease });
+    drawMode = false; stage.style.cursor = '';
+    render(); play(m);
+    toast(ov, `${I('draw', 15)}<span>${esc(node.dataset.c)} ${arrive ? 'arrives along the path' : 'travels along the path from its place'}</span>`, 2600);
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    const lay = $('.lay', ov);
+    let h = '';
+    const m = sel();
+    if (hover != null && hover !== selN && !drawMode) {
+      const r = restRect(nodeOf(hover));
+      h += `<div class="hov" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px"></div><div class="hlabel" style="left:${r.left}px;top:${Math.max(2, r.top - 22)}px">${nodeOf(hover).dataset.c} <span style="opacity:.75">${nodeOf(hover).dataset.f}</span></div>`;
+    }
+    items.forEach((it) => {
+      if (it.n === selN) return;
+      const r = restRect(nodeOf(it.n));
+      h += `<button class="mbadge" data-n="${it.n}" style="left:${r.right - 11}px;top:${r.top - 11}px" title="${esc(nodeOf(it.n).dataset.c)} · ${esc(motionTag(it))}" aria-label="Motion on ${esc(nodeOf(it.n).dataset.c)}">${I('motion', 13)}</button>`;
+    });
+    if (m) {
+      const node = nodeOf(m.n), r = restRect(node);
+      h += `<div class="selframe" style="left:${r.left - 1}px;top:${r.top - 1}px;width:${r.width + 2}px;height:${r.height + 2}px"></div><div class="hlabel" style="left:${r.left}px;top:${Math.max(2, r.top - 22)}px">${node.dataset.c} <span style="opacity:.75">${node.dataset.f}</span></div>`;
+      if (!drawMode) h += `<div class="ptag" style="left:${r.left}px;top:${r.bottom + 8}px">${esc(motionTag(m))}</div>`;
+      if (m.path && !drawing) {
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const pts = samples(m.path.d, 64);
+        const at = (t) => pts[Math.round(t * 64)];
+        const chev = (t) => { const a = at(t), b = at(Math.min(1, t + 0.02)); const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI; return `<path class="chev" d="M-4 -4 L1 0 L-4 4" transform="translate(${a.x} ${a.y}) rotate(${ang})"/>`; };
+        const start = pts[0], end = pts[64];
+        h += `<svg class="mpath" aria-hidden="true"><g transform="translate(${cx} ${cy})"><path class="halo" d="${m.path.d}"/><path class="ln" d="${m.path.d}"/>${chev(0.3)}${chev(0.6)}${chev(0.88)}`
+          + `<circle class="${m.path.arrive ? 'pt' : 'rest'}" cx="${start.x}" cy="${start.y}" r="4"/><circle class="${m.path.arrive ? 'rest' : 'pt'}" cx="${end.x}" cy="${end.y}" r="4"/></g></svg>`;
+      }
+      if (drawMode && !drawing) h += `<div class="buddy" style="left:${r.left}px;top:${r.bottom + 8}px">${I('draw', 13)}Drag away from ${esc(node.dataset.c)} to send it off, or toward it to bring it in</div>`;
+    }
+    if (drawing) h += `<svg class="mpath" aria-hidden="true"><path class="halo" d="${pathD(drawing.straight ? [drawing.pts[0], drawing.pts[drawing.pts.length - 1]] : drawing.pts)}"/><path class="ln" d="${pathD(drawing.straight ? [drawing.pts[0], drawing.pts[drawing.pts.length - 1]] : drawing.pts)}"/></svg>`;
+    if (sent) { const r = restRect(nodeOf(sent.n)); h += `<span class="marker ${sent.done ? 'done' : ''}" style="left:${r.right - 12}px;top:${r.top - 12}px" title="${sent.done ? 'Done · waiting for you' : 'Claude Code is working'}">${sent.done ? I('check', 13) : '<span class="spin"></span>'}</span>`; }
+    lay.innerHTML = h;
+    $$('.mbadge', lay).forEach((b) => b.onclick = (e) => { e.stopPropagation(); choose(+b.dataset.n); });
+    renderPal();
+    renderPop();
+    renderCard();
+  }
+
+  function renderPal() {
+    const p = $('#mpal', ov); const m = sel();
+    if (p.contains(document.activeElement) && document.activeElement.matches('input')) return;
+    const tail = `<span class="sep"></span><button class="ib" data-m="undo" title="Undo (⌘Z)" ${hist.length ? '' : 'disabled'}>${I('undo', 15)}</button><span class="cnt">${items.length} animated</span><button class="pbtn main" data-m="send" ${items.length ? '' : 'disabled'} title="Send (⌘↵)">Send</button>`;
+    p.innerHTML = m
+      ? `<button class="ib" data-m="back" title="Back (Esc)" aria-label="Back">${I('chev-left', 15)}</button><span class="sep"></span>`
+        + `<button class="pbtn quiet dd" data-m="what" aria-expanded="${pop === 'what' || drawMode}" title="How it moves">${I(m.path ? 'draw' : 'motion', 15)}${esc(whatLabel(m))}${I('chev-down', 12)}</button>`
+        + `<button class="pbtn quiet dd" data-m="when" aria-expanded="${pop === 'when'}" title="When it plays">${I('bolt', 15)}${esc(TRIGGERS[m.trigger].name)}${I('chev-down', 12)}</button>`
+        + `<button class="pbtn quiet dd" data-m="timing" aria-expanded="${pop === 'timing'}" title="Timing">${I('timer', 15)}${esc(timingShort(m))}${I('chev-down', 12)}</button>`
+        + `<button class="ib" data-m="play" title="${m.trigger === 'hover' ? 'Play it (or hover the element)' : 'Play it again'} (R)" aria-label="Play">${I('play', 14)}</button>`
+        + `<button class="ib" data-m="rm" title="Remove the motion (Delete)" aria-label="Remove the motion">${I('trash', 15)}</button>` + tail
+      : `<span class="mhint">Click an element to animate it</span>` + tail;
+    p.onclick = (e) => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      const a = b.dataset.m, it = sel();
+      if (a === 'back') { selN = null; pop = null; setDrawMode(false); }
+      if (a === 'what' || a === 'when' || a === 'timing') { drawMode = false; stage.style.cursor = ''; pop = pop === a ? null : a; render(); }
+      if (a === 'play' && it) play(it);
+      if (a === 'rm') removeSel();
+      if (a === 'undo') undo();
+      if (a === 'send') { pop = null; sendOpen = true; render(); }
+    };
+  }
+
+  /** The popover over the dock, lined up with the button that opened it. */
+  function renderPop() {
+    const slot = $('.popslot', ov), m = sel();
+    if (!pop || !m) { slot.innerHTML = ''; return; }
+    let html = '';
+    if (pop === 'what') {
+      html = `<div class="mpop" data-k="what"><div class="mh"><span>How it moves</span><span>Hover to preview</span></div><div class="fxgrid">`
+        + Object.entries(EFFECTS).map(([k, fx]) => `<button class="fx" data-fx="${k}" aria-pressed="${!m.path && m.effect === k}"><span class="demo" data-fx="${k}"><i></i></span>${fx.name}</button>`).join('')
+        + `<button class="fx" data-fx="path" aria-pressed="${!!m.path}" title="Draw a path (D)"><span class="demo">${I('draw', 18)}</span>${m.path ? 'Redraw path' : 'Draw a path'}</button></div></div>`;
+    } else if (pop === 'when') {
+      html = `<div class="menu mpop" data-k="when" style="padding:5px">` + Object.entries(TRIGGERS).map(([k, t]) => `<button data-tr="${k}"><span class="ck">${m.trigger === k ? I('check', 14) : ''}</span><span>${t.name}<span class="sub2">${t.sub}</span></span></button>`).join('') + `</div>`;
+    } else if (pop === 'timing') {
+      const scroll = m.trigger === 'scroll';
+      html = `<div class="mpop mtime" data-k="timing">`
+        + (scroll ? `<div class="why">It follows the scroll, so it has no duration of its own. Easing shapes how it moves across the scroll.</div>`
+          : `<div class="r"><span class="lab">Duration</span><label class="opf"><span class="grip" data-num="dur">${I('timer', 15)}</span><input data-num="dur" value="${m.dur}" style="width:${String(m.dur).length}ch" inputmode="numeric" maxlength="4" aria-label="Duration, ms"><span class="u">ms</span></label></div>`
+          + `<div class="r"><span class="lab">Delay</span><label class="opf"><span class="grip" data-num="delay">${I('clock', 15)}</span><input data-num="delay" value="${m.delay}" style="width:${String(m.delay).length}ch" inputmode="numeric" maxlength="4" aria-label="Delay, ms"><span class="u">ms</span></label></div>`)
+        + `<div class="r" style="align-items:start"><span class="lab" style="padding-top:8px">Easing</span><div class="eases">${Object.entries(EASES).map(([k, e]) => `<button class="ease" data-ease="${k}" aria-pressed="${m.ease === k}" title="${e.sub}">${easeSvg(k)}${e.name}</button>`).join('')}</div></div>`
+        + (canRepeat(m) ? `<div class="r"><span class="lab">Repeat</span><div class="seg" role="group" aria-label="Repeat">${Object.entries(REPEATS).map(([k, v]) => `<button data-rep="${k}" aria-pressed="${m.repeat === k}">${v}</button>`).join('')}</div></div>`
+          : !scroll ? `<div class="why">On hover it plays forward on enter and back on leave, so it doesn't repeat.</div>` : '')
+        + `</div>`;
+    }
+    if (slot.dataset.v === html + pop) return;
+    slot.innerHTML = html; slot.dataset.v = html + pop;
+    const box = $('.mpop', slot), btn = $(`#mpal [data-m="${pop}"]`, ov);
+    const br = rectOf(stage, btn), dr = rectOf(stage, $('.dock', ov));
+    box.style.left = Math.max(8, Math.min(br.left + br.width / 2 - box.offsetWidth / 2, stage.clientWidth - box.offsetWidth - 8)) + 'px';
+    box.style.bottom = ($('.vp', stage).clientHeight - dr.top + 8) + 'px';
+    box.onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.fx === 'path') { setDrawMode(true); return; }
+      if (b.dataset.fx) { set(m, { effect: b.dataset.fx, path: null }, 'effect'); return; }
+      if (b.dataset.tr) { pop = null; set(m, { trigger: b.dataset.tr }, 'trigger'); return; }
+      if (b.dataset.ease) { set(m, { ease: b.dataset.ease }, 'easing'); return; }
+      if (b.dataset.rep) { set(m, { repeat: b.dataset.rep }, 'repeat'); return; }
+    };
+    // Hovering an effect plays it on the page and in its tile, without choosing it.
+    $$('.fx[data-fx]', box).forEach((b) => { if (b.dataset.fx === 'path') return; b.onmouseenter = () => { const fx = EFFECTS[b.dataset.fx]; $('.demo i', b).animate(fx.kf, { duration: 700, easing: EASES.smooth.css }); play({ ...m, effect: b.dataset.fx, path: null, repeat: 'once' }, { quiet: true, once: true }); }; });
+    // Duration and delay: drag the icon (10 ms per px, Shift: steps of 100) or type.
+    $$('[data-num]', box).forEach((n) => {
+      const key = n.dataset.num, clamp = (v) => Math.max(key === 'dur' ? 100 : 0, Math.min(5000, Math.round(v)));
+      if (n.matches('.grip')) n.onpointerdown = (e) => {
+        e.preventDefault(); const x0 = e.clientX, v0 = m[key]; let moved = false; const inp = $(`input[data-num="${key}"]`, box);
+        const mv = (ev) => { const d = (ev.clientX - x0) * 10; if (!moved && Math.abs(d) < 10) return; if (!moved) { commit(key === 'dur' ? 'duration' : 'delay'); moved = true; } let v = clamp(v0 + d); if (ev.shiftKey) v = Math.round(v / 100) * 100; m[key] = v; inp.value = v; inp.style.width = String(v).length + 'ch'; };
+        const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); document.body.style.cursor = ''; if (moved) { render(); play(m); } };
+        document.body.style.cursor = 'ew-resize'; window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+      };
+      else {
+        n.onfocus = () => n.select();
+        n.oninput = () => { n.style.width = Math.max(1, n.value.length) + 'ch'; };
+        n.onkeydown = (e) => {
+          if (e.key === 'Enter') { n.blur(); }
+          else if (e.key === 'Escape') { e.stopPropagation(); n.value = m[key]; n.style.width = String(m[key]).length + 'ch'; n.blur(); }
+          else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); n.value = clamp(+n.value + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 100 : 10)); n.style.width = n.value.length + 'ch'; }
+        };
+        n.onblur = () => { const v = parseInt(n.value, 10); if (!Number.isNaN(v) && clamp(v) !== m[key]) { commit(key === 'dur' ? 'duration' : 'delay'); m[key] = clamp(v); render(); play(m); } else { n.value = m[key]; n.style.width = String(m[key]).length + 'ch'; } };
+      }
+    });
+  }
+
+  function renderCard() {
+    const slot = $('.cardslot', ov);
+    if (!sendOpen) { slot.innerHTML = ''; slot.dataset.v = ''; return; }
+    const html = writeCard({ ctx: `<span class="kind">Animate ${items.length} element${items.length === 1 ? '' : 's'}</span>`, rows: true, refs: items.map((it) => ({ name: nodeOf(it.n).dataset.c, where: motionTag(it), img: motionThumb(it) })), ph: 'Anything the agent should know? (optional)', hint: '<span><kbd>⌘↵</kbd> sends</span>' });
+    if (slot.dataset.v === html) return;
+    slot.innerHTML = html; slot.dataset.v = html;
+    const c = $('.card', slot); c.classList.add('center'); $('.send', c).disabled = !items.length;
+    c.onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.a === 'close') { sendOpen = false; render(); }
+      if (b.dataset.rm != null) { commit('remove motion'); const it = items[+b.dataset.rm]; stop(it.n); items.splice(+b.dataset.rm, 1); if (!itemOf(selN)) selN = null; if (!items.length) sendOpen = false; render(); }
+      if (b.dataset.a === 'send') send();
+    };
+  }
+  function send() {
+    const n = items.length; if (!n) return;
+    sent = { n: items[0].n }; sendOpen = false; items = []; selN = null; hist = []; fut = []; stopAll();
+    render();
+    toast(ov, `${glyph('ok')}<span>Sent to Claude Code · ${n} animation${n === 1 ? '' : 's'}</span>`);
+    setTimeout(() => { if (sent) { sent.done = true; render(); } }, 2600);
+  }
+
+  /* ---------- pointer ---------- */
+  const local = (e) => { const s = $('.vp', stage).getBoundingClientRect(); return { x: e.clientX - s.left, y: e.clientY - s.top }; };
+  const hostNodeAt = (t) => { const n = t.closest?.('.host [data-c]'); return n && !n.matches('.app-main') ? nodes().indexOf(n) : null; };
+  stage.addEventListener('pointermove', (e) => {
+    if (drawing) { const p = local(e), last = drawing.pts[drawing.pts.length - 1]; drawing.straight = e.shiftKey; if (Math.hypot(p.x - last.x, p.y - last.y) > 2) drawing.pts.push(p); render(); return; }
+    if (e.target.closest('.ov .dock, .ov .card, .ov .mpop, .ov .toast, .ov .mbadge')) { if (hover != null) { hover = null; render(); } return; }
+    const n = hostNodeAt(e.target);
+    if (n !== hover) { hover = n; render(); }
+  });
+  stage.addEventListener('pointerleave', () => { if (hover != null) { hover = null; render(); } });
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.ov .dock, .ov .card, .ov .mpop, .ov .toast, .ov .mbadge')) return;
+    if (drawMode && e.button === 0) { e.preventDefault(); stage.setPointerCapture(e.pointerId); drawing = { pts: [local(e)], straight: e.shiftKey }; render(); return; }
+    if (pop) { pop = null; render(); return; }
+    const n = hostNodeAt(e.target);
+    if (n != null) choose(n); else if (selN != null) { selN = null; render(); }
+  });
+  stage.addEventListener('pointerup', () => {
+    if (!drawing) return;
+    const d = drawing; drawing = null;
+    finishPath(d.pts, d.straight);
+    render();
+  });
+  // "On hover" plays forward on enter and back on leave, as built.
+  stage.addEventListener('pointerover', (e) => { const n = hostNodeAt(e.target), it = n != null && itemOf(n); if (it && it.trigger === 'hover' && !drawMode && !e.relatedTarget?.closest?.(`[data-c="${nodeOf(n).dataset.c}"]`)) play(it); });
+  stage.addEventListener('pointerout', (e) => { const n = hostNodeAt(e.target), it = n != null && itemOf(n); if (it && it.trigger === 'hover' && !nodeOf(n).contains(e.relatedTarget)) play(it, { reverse: true }); });
+
+  /* ---------- keys ---------- */
+  document.addEventListener('keydown', (e) => {
+    if (!armed(stage) || typingIn(e.target)) return;
+    const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), m = sel();
+    if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+    if (mod && e.key === 'Enter' && items.length) { e.preventDefault(); if (sendOpen) send(); else { pop = null; sendOpen = true; render(); } return; }
+    if (mod || e.altKey) return;
+    if (k === 'd' && m) { setDrawMode(!drawMode); return; }
+    if (k === 'r' && m) { play(m); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && m) { e.preventDefault(); removeSel(); return; }
+    if (e.key === 'Escape') {
+      if (drawing) { drawing = null; render(); }
+      else if (drawMode) setDrawMode(false);
+      else if (pop) { pop = null; render(); }
+      else if (sendOpen) { sendOpen = false; render(); }
+      else if (selN != null) { selN = null; render(); }
+    }
+  });
+
+  $('#mReset').onclick = () => { stopAll(); fresh(); stage.focus(); };
+  $('#mPath').onclick = () => {
+    const n = nodes().findIndex((x) => x.matches('.avatar'));
+    choose(n); stop(n);
+    const r = restRect(nodeOf(n)), c = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    const pts = AV_PTS.map((p) => ({ x: c.x + p.x, y: c.y + p.y }));
+    setDrawMode(true); finishPath(pts, false); stage.focus();
+  };
+  fresh();
+})();
+
+/* ---------- motion: the states, one by one ---------- */
+(function motionStates() {
+  const m1 = { effect: 'rise', path: null, trigger: 'view', dur: 600, ease: 'smooth', delay: 0, repeat: 'once' };
+  const m2 = { effect: 'rise', path: { d: pathD(rdp(AV_PTS, 2.5)), arrive: true }, trigger: 'load', dur: 1200, ease: 'gentle', delay: 0, repeat: 'once' };
+  // The dock is wider than a gallery column: its states take the full row.
+  const wide = (cap, html) => spec(cap, html).replace('<div class="spec">', '<div class="spec" style="grid-column:1/-1;overflow-x:auto">');
+  const pal = (inner) => `<div class="demo-dock">${dockHtml(`<div class="pal">${inner}</div>`, true).replace('data-d="motion" aria-pressed="false"', 'data-d="motion" aria-pressed="true"')}</div>`;
+  const tail = (n, on = true) => `<span class="sep"></span><button class="ib" ${on ? '' : 'disabled'}>${I('undo', 15)}</button><span class="cnt">${n} animated</span><button class="pbtn main" ${n ? '' : 'disabled'}>Send</button>`;
+  const tools = (m, open) => `<button class="ib">${I('chev-left', 15)}</button><span class="sep"></span><button class="pbtn quiet dd" aria-expanded="${open === 'what'}">${I(m.path ? 'draw' : 'motion', 15)}${whatLabel(m)}${I('chev-down', 12)}</button><button class="pbtn quiet dd" aria-expanded="${open === 'when'}">${I('bolt', 15)}${TRIGGERS[m.trigger].name}${I('chev-down', 12)}</button><button class="pbtn quiet dd" aria-expanded="${open === 'timing'}">${I('timer', 15)}${timingShort(m)}${I('chev-down', 12)}</button><button class="ib">${I('play', 14)}</button><button class="ib">${I('trash', 15)}</button>` + tail(1);
+  const fxPop = `<div class="mpop"><div class="mh"><span>How it moves</span><span>Hover to preview</span></div><div class="fxgrid">${Object.entries(EFFECTS).map(([k, fx]) => `<button class="fx" aria-pressed="${k === 'rise'}"><span class="demo" data-fx="${k}"><i></i></span>${fx.name}</button>`).join('')}<button class="fx"><span class="demo">${I('draw', 18)}</span>Draw a path</button></div></div>`;
+  const whenPop = `<div class="menu" style="padding:5px">${Object.entries(TRIGGERS).map(([k, t]) => `<button><span class="ck">${k === 'view' ? I('check', 14) : ''}</span><span>${t.name}<span class="sub2">${t.sub}</span></span></button>`).join('')}</div>`;
+  const timePop = (scroll) => `<div class="mpop mtime">${scroll ? `<div class="why">It follows the scroll, so it has no duration of its own. Easing shapes how it moves across the scroll.</div>` : `<div class="r"><span class="lab">Duration</span><label class="opf"><span class="grip">${I('timer', 15)}</span><input value="600" style="width:3ch" aria-label="Duration, ms"><span class="u">ms</span></label></div><div class="r"><span class="lab">Delay</span><label class="opf"><span class="grip">${I('clock', 15)}</span><input value="0" style="width:1ch" aria-label="Delay, ms"><span class="u">ms</span></label></div>`}<div class="r" style="align-items:start"><span class="lab" style="padding-top:8px">Easing</span><div class="eases">${Object.entries(EASES).map(([k, e]) => `<button class="ease" aria-pressed="${k === 'smooth'}">${easeSvg(k)}${e.name}</button>`).join('')}</div></div>${scroll ? '' : `<div class="r"><span class="lab">Repeat</span><div class="seg">${Object.entries(REPEATS).map(([k, v]) => `<button aria-pressed="${k === 'once'}">${v}</button>`).join('')}</div></div>`}</div>`;
+  $('#motionStates').innerHTML = [
+    wide('<b>Motion on, nothing chosen yet.</b> The dock says what to do next.', pal(`<span class="mhint">Click an element to animate it</span>` + tail(0, false))),
+    wide('<b>An element chosen.</b> Three choices, each showing its current value: how it moves, when it plays, and its timing. Then Play and Remove.', pal(tools(m1))),
+    spec('<b>How it moves.</b> Six effects; hovering one plays it on the page without choosing it. <b>Draw a path</b> is the last tile (<kbd>D</kbd>).', fxPop),
+    spec('<b>When it plays.</b> Each choice says what it means.', whenPop),
+    spec('<b>Timing.</b> Duration and delay are numbers you drag or type, like opacity in Place. Easing is shown as a curve. Repeat appears only for On load and In view.', timePop(false)),
+    spec('<b>Timing, with scroll.</b> No duration to set, and the popover says why.', timePop(true)),
+    wide('<b>A drawn path.</b> The dock shows Path. On the page, the path stays drawn with arrows for its direction, and the filled dot marks where the element rests (try it in the demo above).', pal(tools(m2))),
+    spec('<b>The tag under the element</b> says everything the agent will be told.', `<div style="display:grid;gap:8px;justify-items:start"><span class="mtag">${esc(motionTag(m1))}</span><span class="mtag">${esc(motionTag(m2))}</span><span class="mtag">${esc(motionTag({ ...m1, effect: 'pop', trigger: 'load', repeat: 'yoyo', dur: 400, ease: 'bouncy', delay: 150 }))}</span></div>`),
+    spec('<b>Send.</b> One card for every animated element, with a note, like Place.', writeCard({ ctx: '<span class="kind">Animate 2 elements</span>', rows: true, refs: [{ name: 'Heading', where: motionTag(m1), img: motionThumb(m1) }, { name: 'Avatar', where: motionTag(m2), img: motionThumb(m2) }], ph: 'Anything the agent should know? (optional)', hint: '<span><kbd>⌘↵</kbd> sends</span>' })),
+    spec('<b>What the agent reads.</b> Exact values, the drawn path as SVG, and a reminder about reduced motion.', `<pre class="prompt">## What to do
+Animate 2 elements. Use the project's animation library if it has one (Motion, GSAP); otherwise CSS.
+<b>With prefers-reduced-motion, show the end state without the movement.</b>
+
+## 1. &lt;Heading /&gt; (Hero.tsx:12)
+- Effect: rise. ${EFFECTS.rise.say[0].toUpperCase() + EFFECTS.rise.say.slice(1)}.
+- When: ${TRIGGERS.view.say}. Once.
+- Timing: 600ms, ease-out \`${EASES.smooth.css}\`.
+
+## 2. &lt;Avatar /&gt; (Testimonial.tsx:9)
+- Path: arrives along a path drawn on the page and ends at its place. In px from its resting position (its centre is 0 0):
+  \`${m2.path.d}\`
+  It starts 300px right of and 175px above where it rests.
+- When: ${TRIGGERS.load.say}. Once.
+- Timing: 1200ms, ease-in-out \`${EASES.gentle.css}\`.
+- One way to build it: CSS \`offset-path\` with this path, GSAP's MotionPathPlugin, or keyframes sampled from the path.</pre>`),
+  ].join('');
 })();
 })();
 </script>

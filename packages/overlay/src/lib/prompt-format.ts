@@ -6,6 +6,8 @@
  * component facts → notes → constraints → source. Source goes last so the request stays at the top.
  */
 
+import { EASES, EFFECTS, TRIGGERS, canRepeat, hasDuration, offsetWords, type Motion } from './motion.js';
+
 export type DetailLevel = 'minimal' | 'standard' | 'full';
 
 export interface ElementFacts {
@@ -448,6 +450,56 @@ export function formatTalkRequest(text: string, items: Array<{ facts: PromptFact
     ...(unnamed.length ? [`- ${unnamed.map((n) => `[${n}]`).join(', ')} ${unnamed.length === 1 ? 'is' : 'are'} not named in the request: treat ${unnamed.length === 1 ? 'it' : 'them'} as context.`] : []),
   ];
   parts.push(`## Constraints\n${constraints({ ...items[0].facts, element: { ...items[0].facts.element, isComponent: true } }, extra)}`);
+  const seen = new Set<string>();
+  for (const it of items) {
+    const c = it.facts.component;
+    if (!c?.code || seen.has(c.file)) continue;
+    seen.add(c.file);
+    const src = sourceSection(it.facts, 2);
+    if (src) parts.push(src);
+  }
+  return parts.join('\n\n') + '\n';
+}
+
+/** How one element moves, as prompt lines: exact keyframes or the drawn path, when it plays, timing, repeat. */
+export function motionLines(m: Motion): string[] {
+  const out: string[] = [];
+  if (m.path) {
+    const p = m.path;
+    const loop = !p.other.x && !p.other.y;
+    out.push(`- Path: ${p.arrive ? 'arrives along a path drawn on the page and ends at its place' : 'travels along a path drawn on the page, starting from its place'}. Move the element by these offsets (a translate, in px; at 0 0 it is exactly where it is now): ${code(p.d)}`);
+    out.push(loop ? '  The path starts and ends at its place.' : p.arrive ? `  It starts ${offsetWords(p.other)} where it rests.` : `  It ends ${offsetWords(p.other)} where it rests.`);
+    out.push(`- One way to build it: CSS ${code('offset-path')} with this path, GSAP's MotionPathPlugin, or keyframes sampled along the path. Keep the element upright (don't rotate it along the path).`);
+  } else {
+    out.push(`- Effect: ${EFFECTS[m.effect].name.toLowerCase()}. ${EFFECTS[m.effect].say}`);
+  }
+  const repeat = !canRepeat(m) || m.repeat === 'once' ? 'Plays once.' : m.repeat === 'loop' ? 'Loops.' : 'Plays forward and back, over and over.';
+  out.push(`- When: ${TRIGGERS[m.trigger].say}.${canRepeat(m) ? ` ${repeat}` : ''}`);
+  const e = EASES[m.ease];
+  const curve = e.css === 'linear' ? 'linear' : `${e.word} ${code(e.css)}`;
+  out.push(hasDuration(m)
+    ? `- Timing: ${m.dur}ms, ${curve}${m.delay ? `, after a ${m.delay}ms delay` : ''}.`
+    : `- Timing: no duration (the scroll drives it); easing across the scroll: ${curve}.`);
+  return out;
+}
+
+/** Motion for one or more elements: exact values, what moves and when, then each element's facts. */
+export function formatMotionRequest(items: Array<{ facts: PromptFacts; motion: Motion }>, note = ''): string {
+  if (!items.length) return '';
+  const one = items.length === 1;
+  const title = one ? `# Animate ${describeTarget(items[0].facts)}` : `# Animate ${items.length} elements`;
+  const what = [
+    `Add the motion below to ${one ? 'the element' : 'each element'}, with these exact values. Use the animation library the project already uses (for example Motion or GSAP); without one, use CSS (with an IntersectionObserver for "in view").`,
+    `With ${code('prefers-reduced-motion: reduce')}, show the end state without the movement.`,
+    "Don't change how the element looks at rest: its layout, styles and content stay as they are.",
+  ];
+  if (note.trim()) what.push('', note.trim());
+  const parts = [title, `## What to do\n${what.join('\n')}`];
+  items.forEach((it, i) => {
+    const head = one ? '## The motion' : `## ${i + 1}. ${it.facts.element.label}`;
+    parts.push(`${head}\n${describeTarget(it.facts)}.\n${motionLines(it.motion).join('\n')}\n\n${formatElementSections(it.facts, 3)}`);
+  });
+  parts.push(`## Constraints\n${constraints({ ...items[0].facts, element: { ...items[0].facts.element, isComponent: true } }, ['- Add the motion only.'])}`);
   const seen = new Set<string>();
   for (const it of items) {
     const c = it.facts.component;

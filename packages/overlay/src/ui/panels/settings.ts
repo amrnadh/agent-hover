@@ -95,6 +95,8 @@ export function setupSettingsPanel(app: OverlayApp) {
           <span>Place: gaps around an image</span><kbd>Hold Alt</kbd>
           <span>Place: undo · redo · duplicate</span><kbd>${mod} Z · ${mod} ⇧ Z · ${mod} D</kbd>
           <span>Place: order · nudge</span><kbd>[ ] · ← → ↑ ↓</kbd>
+          <span>Motion: animate an element</span><kbd>M</kbd>
+          <span>Motion: draw a path · play it again</span><kbd>D · R</kbd>
           <span>Talk &amp; point: hold to talk, tap to keep listening</span><kbd>V</kbd>
           <span>Copy context</span><kbd>${mod} C</kbd>
           <span>Open in editor</span><kbd>O</kbd>

@@ -214,7 +214,7 @@ export interface ScreenshotDiff {
   createdAt: string;            // ISO timestamp
 }
 
-export type TaskType = 'component-context' | 'dom-element' | 'pinned-stack' | 'note' | 'place';
+export type TaskType = 'component-context' | 'dom-element' | 'pinned-stack' | 'note' | 'place' | 'motion';
 export type TaskStatus =
   | 'queued' | 'delivered' | 'in_progress'
   | 'done' | 'failed' | 'cancelled' | 'expired' | 'superseded';
@@ -248,6 +248,24 @@ export interface AgentTaskPayload {
   retryOf?: string;
   /** Place: each staged asset (never its bytes) and where it was put. */
   place?: PlacePayload[];
+  /** Motion: each animated element and its exact values (the prompt says the same in words). */
+  motion?: MotionPayload[];
+}
+
+export interface MotionPayload {
+  /** CSS selector of the animated element. */
+  on: string;
+  effect: 'fade' | 'rise' | 'slide' | 'scale' | 'pop' | 'blur';
+  /** A drawn path, in px from where the element rests (its centre is 0 0); when set, it replaces the effect. */
+  path: { d: string; arrive: boolean; other: { x: number; y: number } } | null;
+  trigger: 'load' | 'view' | 'hover' | 'scroll';
+  /** ms; not used with the scroll. */
+  dur: number;
+  ease: 'smooth' | 'gentle' | 'bouncy' | 'linear';
+  /** ms */
+  delay: number;
+  /** Only for load and in view. */
+  repeat: 'once' | 'loop' | 'yoyo';
 }
 
 export interface PlacePayload {

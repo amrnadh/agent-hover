@@ -74,7 +74,7 @@ interface Ins { at: At; bar: { left: number; top: number; right: number; bottom:
  */
 export function setupPlace(app: OverlayApp) {
   const { BRIDGE, fetch, shadow, state, api } = app;
-  Object.assign(api, { openPlace, closePlace: placeEscape, placeEscape, placeKey, isPlaceOpen, togglePlace, placeFiles, placedCount: () => items.length });
+  Object.assign(api, { openPlace, closePlace: placeEscape, placeEscape, placeKey, isPlaceOpen, togglePlace, placeFiles, placeYield, placedCount: () => items.length });
 
   const $ = (id: string) => shadow.getElementById(id) as HTMLElement;
   const layer = $('ah-layer-place');
@@ -586,6 +586,8 @@ export function setupPlace(app: OverlayApp) {
   function isPlaceOpen() { return open || items.length > 0; }
   /** P or the dock button: open the palette, or back from one image's tools to the palette. */
   function togglePlace() {
+    // Motion and Place share the dock: P while Motion is on switches to Place.
+    if (api.isMotionOpen?.()) { api.setMode('motion'); open = true; renderPal(); return; }
     if (activeId !== null) { select(null); return; }
     if (open && !items.length) { open = false; renderPal(); return; }
     open = true;
@@ -595,7 +597,17 @@ export function setupPlace(app: OverlayApp) {
   /** The pill's Place: choose a file and put it on the selected element. */
   function openPlace() { open = true; renderPal(); pick('selection'); }
   /** Esc, innermost first. True when it did something. */
+  /** Motion took the dock: let go of the chosen image and close what's open; placed images stay. */
+  function placeYield() {
+    if (gesture) cancelGesture();
+    closeMenu();
+    closePop();
+    if (cardOpen) closeCard();
+    if (activeId !== null) select(null);
+    renderPal();
+  }
   function placeEscape(): boolean {
+    if (api.isMotionOpen?.()) return false;
     if (gesture) { cancelGesture(); return true; }
     if (!menu.hidden) { closeMenu(); return true; }
     if (popKind) { closePop(); renderPal(); return true; }
@@ -610,7 +622,7 @@ export function setupPlace(app: OverlayApp) {
    * (past the backmost image, behind the text), 1–9 set the opacity to 10–90% and 0 to 100%.
    */
   function placeKey(e: KeyboardEvent): boolean {
-    if (!isPlaceOpen()) return false;
+    if (!isPlaceOpen() || api.isMotionOpen?.()) return false;
     const it = act();
     const mod = e.metaKey || e.ctrlKey;
     const k = e.key.toLowerCase();
@@ -655,7 +667,7 @@ export function setupPlace(app: OverlayApp) {
   // ---------- the palette in the dock ----------
   placeBtn.onclick = togglePlace;
   function renderPal() {
-    const shown = isPlaceOpen();
+    const shown = isPlaceOpen() && !api.isMotionOpen?.();
     placeBtn.setAttribute('aria-pressed', String(shown));
     pal.hidden = !shown;
     if (!shown) { api.renderDock?.(); return; }

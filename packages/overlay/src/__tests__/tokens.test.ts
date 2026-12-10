@@ -42,9 +42,9 @@ describe('UI tokens (ui.css)', () => {
   it('keeps blue for the on-page selector only', () => {
     expect(dark['--ui-select'].toLowerCase()).toBe('#0d99ff');
     const uses = css.split('\n').filter((l) => l.includes('var(--ui-select)'));
-    // On-page layers (hover, selection, batch, comment pins, Place's frame on the mock), the numbers that match the
+    // On-page layers (hover, selection, batch, comment pins, Place's frame on the mock, Motion's frame and drawn path), the numbers that match the
     // badges on the page (chips, also behind the Talk & point text), and focus rings only.
-    expect(uses.every((l) => /#ah-hover|#ah-sel-frame|ah-batch|ah-cpin|ah-ph|ah-place-|ah-snap|ah-chip|tk-hl mark|ah-talk-ghost|focus-visible/.test(l))).toBe(true);
+    expect(uses.every((l) => /#ah-hover|#ah-sel-frame|ah-batch|ah-cpin|ah-ph|ah-place-|ah-msel|ah-mlabel|ah-mpath|ah-snap|ah-chip|tk-hl mark|ah-talk-ghost|focus-visible/.test(l))).toBe(true);
   });
 
   it('respects prefers-reduced-motion', () => {
