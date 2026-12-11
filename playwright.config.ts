@@ -15,7 +15,7 @@ const viteBin = path.join(path.dirname(createRequire(path.resolve('demo/package.
 const nextBin = path.join(path.dirname(createRequire(path.resolve('demo-next/package.json')).resolve('next/package.json')), 'dist/bin/next');
 
 /** The user flows that also run in Firefox and WebKit (Safari's engine). */
-const USER_FLOWS = /v02-(main-flow|dock-sidebar|comments-batch|verify|mcp-agent|source|voice)\.spec\.ts|v03-(place|talk|scope-errors)\.spec\.ts/;
+const USER_FLOWS = /v02-(main-flow|dock-sidebar|comments-batch|verify|mcp-agent|source|voice)\.spec\.ts|v03-(place|motion|talk|scope-errors)\.spec\.ts/;
 /** What the Next.js demo runs: the user flows plus source lookup, tasks and the agent loop (screenshots and media stay on Vite). */
 const NEXT_FLOWS = /v02-(main-flow|dock-sidebar|comments-batch|verify|mcp-agent|source|task-flow|a11y)\.spec\.ts|v03-(place|talk|scope-errors)\.spec\.ts|demo-scenes\.spec\.ts/;
 

@@ -5,7 +5,7 @@ import { cursorCss, type CursorKind } from '../lib/cursor.js';
 import { isWrapperName, plainLabel } from '../lib/labels.js';
 import type { OverlayApp } from '../app/context.js';
 
-export type Mode = 'inspect' | 'comment' | null;
+export type Mode = 'inspect' | 'comment' | 'motion' | null;
 
 export interface Rect { top: number; left: number; width: number; height: number; }
 
@@ -158,6 +158,7 @@ export function setupSelector(app: OverlayApp) {
     api.renderDock?.();
     if (state.mode === 'comment') api.toast?.('Click anywhere on the page to leave a comment');
     if (state.mode === 'inspect') api.onInspectStart?.();
+    api.motionModeChanged?.();
   }
 
   /** The page cursor says what a click does: select, comment, or (Batch tab open) add to the batch. */
@@ -190,6 +191,7 @@ export function setupSelector(app: OverlayApp) {
   }
 
   function onHover(el: Element | null, e: MouseEvent) {
+    if (state.mode === 'motion') api.motionHover?.(el);
     if (!state.mode || !el || el === document.body || el === document.documentElement) { hideHover(); return; }
     if (el !== hoverEl) {
       hoverEl = el;
@@ -199,7 +201,7 @@ export function setupSelector(app: OverlayApp) {
     const item = hoverStack[idx];
     const r = rectOf(item);
     if (!r) { hideHover(); return; }
-    const isSelected = state.selectedTarget && (state.selectedTarget === item || (state.selectedTarget.isDomElement === item.isDomElement && state.selectedTarget.element === item.element && state.selectedTarget.name === item.name));
+    const isSelected = (state.mode === 'motion' && !!api.isMotionChosen?.(item)) || state.selectedTarget && (state.selectedTarget === item || (state.selectedTarget.isDomElement === item.isDomElement && state.selectedTarget.element === item.element && state.selectedTarget.name === item.name));
     // Talk & point: a dashed outline and the number a click would give it, instead of the name label.
     const talking = !!api.isTalking?.();
     hoverBox.classList.toggle('talk', talking);
@@ -263,6 +265,8 @@ export function setupSelector(app: OverlayApp) {
     if (!el || el === document.body || el === document.documentElement) return;
     if (state.mode === 'comment') { api.addCommentAt?.(el, e.clientX, e.clientY); return; }
     const stack = el === hoverEl && hoverStack.length ? hoverStack : buildHierarchyStack(el);
+    // Motion: a click chooses what to animate; it doesn't select.
+    if (state.mode === 'motion') { api.motionPick?.(stack, preferredIndex(stack)); return; }
     // Talk & point: while you talk (or the Talk card is open), a click adds the element as [n].
     if (api.isTalking?.()) { api.talkAdd(stack, preferredIndex(stack)); return; }
     select(stack, preferredIndex(stack));

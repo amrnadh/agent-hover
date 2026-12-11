@@ -56,6 +56,11 @@ const PATHS: Record<string, string> = {
   'over-page': '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><rect x="8" y="8" width="9" height="7" rx="1.5"/>',
   redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  motion: '<path d="M3 17c3.5 0 4.5-10 9-10s4.5 6 8 6"/><circle cx="20" cy="13" r="1.2" fill="currentColor"/><path d="M3 21h4"/><path d="M3 13h2"/>',
+  draw: '<path d="M3 19c2-6 6-1 8-6s5-7 10-6"/><path d="m18 4 3 3-3 3"/>',
+  play: '<path d="M7 4.5v15a.5.5 0 0 0 .77.42l11.5-7.5a.5.5 0 0 0 0-.84L7.77 4.08A.5.5 0 0 0 7 4.5z"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M10 2h4"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
 };
 
 export type IconName = keyof typeof PATHS;

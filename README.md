@@ -145,6 +145,8 @@ With the Pages Router, put it in `pages/_document.tsx` after `<NextScript />`, i
 
 **Place.** Can't describe the image you want? Put it there. Open Place in the dock (**P**), then add, drop or paste an image, SVG, GIF or video: it lands anywhere on your page, like in a design tool. Drag it (it snaps to what's around it), resize, rotate, align, put it behind the text, set its opacity, try versions, place several, remove any with **Delete**. Send, and your agent gets each file and exactly where it sits; Compare shows your mock next to what it built.
 
+**Motion.** Can't describe how it should move? Show it. Turn on Motion in the dock (**M**) and click an element: it gets Rise and plays it straight away. Pick how it moves (fade, rise, slide, scale, pop, blur), or draw the path it takes right on the page (**D**). Then choose when it plays (on load, in view, on hover, with the scroll) and its timing: duration, delay, easing, repeat. It plays on the page as you change it, and a tag under it says exactly what the agent will be told. Animate several elements, send, and your agent gets exact values (and a reminder about reduced motion) instead of "make it slide in nicely".
+
 **Talk while you point.** With Inspect on, hold **Space**, talk, and click what you mean as you say it ("make this [1] look like that [2]"). One card above the dock shows what it hears, and a label at the pointer says what a click will do; let go and the same card becomes a box to edit and send as one task with every element's context. Without a mic (Firefox), Space opens the same card for typing.
 
 **Comment and Batch.** Press **C** to drop numbered notes anywhere and send them one at a time or all at once. Press **B** (or click elements while the Batch tab is open) to collect several elements into one task, each marked Change, Reference or Don't touch ("make these three cards consistent").
@@ -202,8 +204,9 @@ Long components send only the ~90 lines around the element by default (Settings 
 | C | Comment mode (or comment on the selection) |
 | B | Add the selection to the batch |
 | P | Place: images and video anywhere on the page |
+| M | Motion: animate an element (then D draws a path, R plays it again) |
 | Hold Space (in Inspect) | Talk while you point |
-| Delete | Remove the selected placed image |
+| Delete | Remove the selected placed image, or the chosen element's motion |
 | ⌘/Ctrl + C | Copy the selection's context |
 | O | Open in your editor |
 | ↑ / ↓ | Select parent / child |
