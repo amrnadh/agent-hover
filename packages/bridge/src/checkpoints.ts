@@ -145,6 +145,23 @@ export class CheckpointStore {
     return cp;
   }
 
+  /**
+   * A path an agent reported, made relative to the project, as Agent Hover shows paths. In a repository with several
+   * packages agents often give it from the repository root (demo/src/App.tsx for a project in demo/). Kept as given
+   * when it is neither (a deleted file, or outside the project).
+   */
+  async projectPath(reported: string): Promise<string> {
+    const r = reported.replace(/\\/g, '/').replace(/^\.\//, '');
+    const project = canonical(this.projectRoot);
+    const inProject = (abs: string) => { const rel = posix(path.relative(project, abs)); return rel.startsWith('..') ? null : rel; };
+    const exists = (abs: string) => fs.access(abs).then(() => true, () => false);
+    if (path.isAbsolute(r)) return inProject(canonical(r)) ?? r;
+    if (await exists(path.join(project, r))) return r;
+    const root = await this.gitRoot();
+    if (root && (await exists(path.join(root, r)))) return inProject(path.join(root, r)) ?? r;
+    return r;
+  }
+
   /** Files changed since the checkpoint (tracked diff + new or changed untracked files). */
   async changes(taskId: string, reported: string[] = []): Promise<ChangesResult> {
     const root = await this.gitRoot();
@@ -160,7 +177,14 @@ export class CheckpointStore {
       return rel.startsWith('..') ? p : rel;
     };
     const fromRoot = (r: string) => posix(path.relative(root, path.isAbsolute(r) ? canonical(r) : path.resolve(project, r)));
-    const reportedSet = new Set(reported.map((r) => norm(fromRoot(norm(r.replace(/\\/g, '/'))))));
+    // Agents give paths from the project or, in a repository with several packages, from the repository root
+    // (demo/src/… for a project in demo/): either one counts as listed.
+    const reportedSet = new Set<string>();
+    for (const raw of reported) {
+      const r = norm(raw.replace(/\\/g, '/'));
+      reportedSet.add(norm(fromRoot(r)));
+      if (!path.isAbsolute(r)) reportedSet.add(posix(path.normalize(r)));
+    }
     const files: FileChange[] = [];
 
     const numstat = await this.git(['diff', '--numstat', '-z', cp.base, '--'], root).catch(() => '');

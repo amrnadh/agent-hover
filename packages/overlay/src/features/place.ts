@@ -74,7 +74,7 @@ interface Ins { at: At; bar: { left: number; top: number; right: number; bottom:
  */
 export function setupPlace(app: OverlayApp) {
   const { BRIDGE, fetch, shadow, state, api } = app;
-  Object.assign(api, { openPlace, closePlace: placeEscape, placeEscape, placeKey, isPlaceOpen, togglePlace, placeFiles, placeYield, placedCount: () => items.length });
+  Object.assign(api, { openPlace, closePlace: placeEscape, placeEscape, placeKey, isPlaceOpen, togglePlace, placeFiles, placeYield, placeLeaveForComment, placedCount: () => items.length });
 
   const $ = (id: string) => shadow.getElementById(id) as HTMLElement;
   const layer = $('ah-layer-place');
@@ -592,6 +592,8 @@ export function setupPlace(app: OverlayApp) {
     if (open && !items.length) { open = false; renderPal(); return; }
     open = true;
     api.stopVoice?.();
+    // Place and Comment both want the next click on the page: opening Place turns Comment off.
+    if (state.mode === 'comment') api.setMode('comment');
     renderPal();
   }
   /** The pill's Place: choose a file and put it on the selected element. */
@@ -605,6 +607,12 @@ export function setupPlace(app: OverlayApp) {
     if (cardOpen) closeCard();
     if (activeId !== null) select(null);
     renderPal();
+  }
+  /** Comment took the page clicks: let go of the chosen image, and close Place when nothing is placed yet. */
+  function placeLeaveForComment() {
+    if (!isPlaceOpen()) return;
+    if (!items.length) open = false;
+    placeYield();
   }
   function placeEscape(): boolean {
     if (api.isMotionOpen?.()) return false;

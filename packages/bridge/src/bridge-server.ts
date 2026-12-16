@@ -1202,7 +1202,11 @@ export class BridgeServer {
     // Complete task (POST /api/agent/tasks/:id/complete)
     this.app.post('/api/agent/tasks/:id/complete', async (req, res) => {
       try {
-        const { status = 'done', summary, filesChanged, error } = req.body || {};
+        const { status = 'done', summary, error } = req.body || {};
+        // Shown as the project's paths, like the files git saw change (an agent may give them from the repo root).
+        const filesChanged = Array.isArray(req.body?.filesChanged)
+          ? await Promise.all(req.body.filesChanged.filter((f: unknown) => typeof f === 'string').map((f: string) => this.checkpoints.projectPath(f).catch(() => f)))
+          : req.body?.filesChanged;
         let task = await this.taskStore.completeTask(req.params.id, {
           status,
           summary,
