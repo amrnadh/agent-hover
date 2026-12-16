@@ -83,6 +83,14 @@ export function motionTag(m: Motion): string {
   return parts.join(' · ');
 }
 
+/** A short sentence for task lists: “Fade up when it scrolls into view”, “Follows a drawn path on hover”. */
+export function motionPhrase(m: Pick<Motion, 'effect' | 'path' | 'trigger'>): string {
+  const what = m.path ? (m.path.arrive ? 'Arrives along a drawn path' : 'Moves along a drawn path') : PHRASES[m.effect];
+  const when = { load: 'when the page opens', view: 'when it scrolls into view', hover: 'on hover', scroll: 'with the scroll' }[m.trigger];
+  return `${what} ${when}`;
+}
+const PHRASES: Record<EffectKey, string> = { fade: 'Fades in', rise: 'Rises in', slide: 'Slides in', scale: 'Scales up', pop: 'Pops in', blur: 'Unblurs in' };
+
 /** Keeps a value in range: duration 100–5000 ms, delay 0–5000 ms. */
 export const clampMs = (v: number, isDur: boolean) => Math.max(isDur ? MIN_DUR : 0, Math.min(MAX_MS, Math.round(v)));
 

@@ -201,6 +201,8 @@ describe('Agent Hover MCP Server', () => {
         });
         expect(completeResult.isError).toBeFalsy();
         expect(completedSummary).toBe('Added responsive menu');
+        // A short line back, not the whole task.
+        expect(completeResult.content[0].text).toBe('Task task-abc-123 marked done. The developer reviews it in the browser (Keep or Undo). Call wait_for_agent_task to take the next task.');
 
         // 4. get_component_source
         const sourceResult = await listHandler({

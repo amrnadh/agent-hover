@@ -363,6 +363,7 @@ export function setupTasks(app: OverlayApp) {
 
   function closeTaskCard() {
     openId = null;
+    placedFor = null;
     menuOpen = false;
     confirmRemove = null;
     card.hidden = true;
@@ -446,8 +447,12 @@ export function setupTasks(app: OverlayApp) {
     return true;
   }
 
+  /** The card keeps its side while one task stays open (it grows when Undo asks to confirm); a new task picks again. */
+  let placedFor: string | null = null;
   function positionCard() {
     if (card.hidden || !openId) return;
+    const keepSide = placedFor === openId;
+    placedFor = openId;
     const t = state.tasks.get(openId);
     const el = t && elementForTask(t);
     const ins = api.insets();
@@ -460,7 +465,7 @@ export function setupTasks(app: OverlayApp) {
         const p = pill.getBoundingClientRect();
         r = { left: Math.min(r.left, p.left), top: Math.min(r.top, p.top), right: Math.max(r.right, p.right), bottom: Math.max(r.bottom, p.bottom) };
       }
-      anchorTo(card, { left: Math.max(12, r.right - card.offsetWidth), top: r.top, width: Math.min(r.right - r.left, card.offsetWidth), height: r.bottom - r.top }, ins, 10);
+      anchorTo(card, { left: Math.max(12, r.right - card.offsetWidth), top: r.top, width: Math.min(r.right - r.left, card.offsetWidth), height: r.bottom - r.top }, ins, 10, keepSide);
     } else {
       anchorTo(card, { left: window.innerWidth - ins.right - card.offsetWidth - 12, top: 12, width: 1, height: 1 }, ins, 4);
     }
