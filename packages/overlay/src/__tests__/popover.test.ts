@@ -21,6 +21,16 @@ describe('calculatePopoverPosition', () => {
     expect(overlaps(p, t)).toBe(false);
   });
 
+  it('keeps its side while it grows, instead of jumping to the other side', () => {
+    const t = { top: 100, left: 200, width: 300, height: 60 };
+    // Above, growing taller: still above while there is room.
+    expect(calculatePopoverPosition({ ...t, top: 400 }, { width: 360, height: 300 }, vp, 12, 8, 'top')).toMatchObject({ placement: 'top', top: 92 });
+    // Below and grown past the bottom of the screen: stays below, pushed up only as far as it must be.
+    const tall = { width: 360, height: 700 };
+    expect(calculatePopoverPosition(t, tall, vp).placement).not.toBe('bottom');
+    expect(calculatePopoverPosition(t, tall, vp, 12, 8, 'bottom')).toEqual({ top: 800 - 12 - 700, left: 200, placement: 'bottom' });
+  });
+
   it('goes beside a tall target, and never covers it', () => {
     const t = { top: 20, left: 100, width: 300, height: 760 };
     const p = calculatePopoverPosition(t, size, vp);

@@ -45,7 +45,10 @@ test.describe('0.2 comments', () => {
     const card = page.locator('#ah-comment-card');
     // Esc while the empty box has focus closes it; Comment stays on for the next click.
     await comment.click();
+    // The how-to hint goes once you start (your first click), not after a timer.
+    await expect(page.locator('#ah-toast')).toContainText('Click anywhere on the page to leave a comment');
     await clickHost(page, '#hero-primary-cta');
+    await expect(page.locator('#ah-toast')).toBeHidden();
     await expect(page.locator('#ah-comment-input')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(card).toBeHidden();

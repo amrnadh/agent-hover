@@ -160,7 +160,7 @@ export function setupSelector(app: OverlayApp) {
     if (!state.mode) hideHover();
     renderCursor();
     api.renderDock?.();
-    if (state.mode === 'comment') api.toast?.('Click anywhere on the page to leave a comment');
+    if (state.mode === 'comment') api.toast?.('Click anywhere on the page to leave a comment', { hint: true });
     if (state.mode === 'inspect') api.onInspectStart?.();
     api.motionModeChanged?.();
   }

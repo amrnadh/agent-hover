@@ -4,7 +4,7 @@ import { buildCSSSelector } from '../lib/dom.js';
 import { prettyAgentName } from '../lib/task-status.js';
 import { formatMotionRequest } from '../lib/prompt-format.js';
 import {
-  DEFAULT_MOTION, EASES, EFFECTS, REPEATS, TRIGGERS, canRepeat, clampMs, hasDuration, motionTag, pathFromTrail, smoothPath, timingLabel, whatLabel,
+  DEFAULT_MOTION, EASES, EFFECTS, REPEATS, TRIGGERS, canRepeat, clampMs, hasDuration, motionPhrase, motionTag, pathFromTrail, smoothPath, timingLabel, whatLabel,
   type EffectKey, type Motion, type Point, type TriggerKey, type EaseKey, type RepeatKey,
 } from '../lib/motion.js';
 import type { OverlayApp } from '../app/context.js';
@@ -301,7 +301,7 @@ export function setupMotion(app: OverlayApp) {
     if (it && it.node.isConnected) {
       const r = rectOf(it.node);
       h += `<div class="ah-msel" style="left:${Math.round(r.left - 1)}px;top:${Math.round(r.top - 1)}px;width:${Math.round(r.width + 2)}px;height:${Math.round(r.height + 2)}px"></div>`;
-      h += `<div class="ah-mlabel" style="left:${Math.round(Math.max(4, r.left))}px;top:${Math.round(r.top > 26 ? r.top - 22 : r.bottom + 4)}px">${esc(api.labelFor(it.stack[it.idx]))}</div>`;
+      h += `<div class="ah-mlabel" style="left:${Math.round(Math.max(4, r.left))}px;top:${Math.round(r.top > 26 ? r.top - 22 : r.bottom + 4)}px">${esc(nameOf(it))}</div>`;
       const below = Math.round(Math.min(r.bottom + 8, window.innerHeight - 34));
       if (drawMode && !drawing) h += `<div class="ah-mtag hint" style="left:${Math.round(Math.max(4, r.left))}px;top:${below}px">${icon('draw', 13)}Drag away from ${esc(nameOf(it))} to send it off, or toward it to bring it in</div>`;
       else if (!drawMode) h += `<div class="ah-mtag" style="left:${Math.round(Math.max(4, r.left))}px;top:${below}px">${esc(motionTag(it.m))}</div>`;
@@ -598,7 +598,7 @@ export function setupMotion(app: OverlayApp) {
         prompt,
         {
           type: 'motion',
-          instruction: note || (built.length === 1 ? `${motionTag(built[0].motion)} on ${nameOf(first)}` : display),
+          instruction: note || (built.length === 1 ? `Animate ${nameOf(first)}: ${motionPhrase(built[0].motion).toLowerCase()}` : display),
           component: f0.component?.name || '',
           file: f0.element.source?.file || f0.component?.file || '',
           line: f0.element.source?.line ?? f0.component?.startLine,
