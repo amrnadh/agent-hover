@@ -57,7 +57,7 @@ const PATHS: Record<string, string> = {
   redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   // A ribbon with one fold: Animate.
-  motion: '<path d="M12 8.5c3 3.5 6 3.5 9 0v6c-3 3.5-6 3.5-9 0z" fill="currentColor" fill-opacity=".3" stroke="none"/><path d="M3 8.5c3-3.5 6-3.5 9 0s6 3.5 9 0"/><path d="M3 14.5c3-3.5 6-3.5 9 0s6 3.5 9 0"/><path d="M3 8.5v6M21 8.5v6M12 8.5v6"/>',
+  motion: '<circle cx="15" cy="12" r="6"/><path d="M2.5 12h5"/><path d="M4.5 8h3"/><path d="M4.5 16h3"/>', // Animate: a ball with speed lines (docs/design/animate-icons.html)
   stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
   draw: '<path d="M3 19c2-6 6-1 8-6s5-7 10-6"/><path d="m18 4 3 3-3 3"/>',
   play: '<path d="M7 4.5v15a.5.5 0 0 0 .77.42l11.5-7.5a.5.5 0 0 0 0-.84L7.77 4.08A.5.5 0 0 0 7 4.5z"/>',
