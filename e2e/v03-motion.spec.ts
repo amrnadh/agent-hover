@@ -10,6 +10,21 @@ test.afterEach(async ({ request }) => {
 });
 
 const center = async (page: Page, sel: string) => { const b = (await page.locator(sel).first().boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+/**
+ * The center of an element once it stops moving. Choosing something can scroll the page (smoothly) so the panel on
+ * the dock doesn't cover it; where that happens depends on fonts and the OS (it did on Windows in CI).
+ */
+async function settled(page: Page, sel: string) {
+  let last = '';
+  for (let i = 0; i < 40; i++) {
+    const b = (await page.locator(sel).first().boundingBox())!;
+    const now = `${Math.round(b.x)},${Math.round(b.y)}`;
+    if (now === last) return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    last = now;
+    await page.waitForTimeout(60);
+  }
+  return center(page, sel);
+}
 const animating = (page: Page, sel: string) => page.locator(sel).evaluate((el) => el.getAnimations().length);
 /** A drag with the mouse, in steps, optionally bowing sideways so it makes a curve. */
 async function dragBy(page: Page, from: { x: number; y: number }, dx: number, dy: number, bow = 0) {
@@ -58,7 +73,7 @@ test.describe('0.3 Motion', () => {
     expect(await animating(page, '#hero-primary-cta')).toBe(0);
 
     // Drag it up and left, bowing: a dashed start, a curved route with bend points, and it plays.
-    await dragBy(page, cta, -280, -200, 60);
+    await dragBy(page, await settled(page, '#ah-layer-motion .ah-mgrab'), -280, -200, 60);
     await expect(page.locator('.ah-mcue')).toHaveCount(0);
     await expect(page.locator('.ah-mghost')).toBeVisible();
     await expect(page.locator('svg.ah-mpath path.route')).toHaveCount(1);
@@ -67,7 +82,7 @@ test.describe('0.3 Motion', () => {
     await expect(pal.locator('[data-a="send"] .c')).toHaveText('1');
 
     // Drag a bend point: the route goes through it.
-    const bend = await center(page, '.ah-mhd[data-h="bend"]');
+    const bend = await settled(page, '.ah-mhd[data-h="bend"]');
     await dragBy(page, bend, 90, 0);
     await expect(page.locator('.ah-mhd[data-h="bend"]').first()).toBeVisible();
 
@@ -90,10 +105,10 @@ test.describe('0.3 Motion', () => {
     await expect(sheet.locator('input[data-num="dur"]')).toHaveValue('900');
 
     // Three more at once: click one, ⇧-click two; they move as a group, one by one.
-    const h1 = await center(page, '#hero-headline');
+    const h1 = await settled(page, '#hero-headline');
     await page.mouse.click(h1.x, h1.y);
     await page.keyboard.down('Shift');
-    for (const sel of ['#hero-subheadline', '#hero-badge']) { const c = await center(page, sel); await page.mouse.click(c.x, c.y); }
+    for (const sel of ['#hero-subheadline', '#hero-badge']) { const c = await settled(page, sel); await page.mouse.click(c.x, c.y); }
     await page.keyboard.up('Shift');
     await expect(sheet.locator('.sh .t')).toHaveText('3 elements');
     await sheet.locator('[data-preset="rise"]').click();
@@ -205,15 +220,14 @@ test.describe('0.3 Motion', () => {
     await expect(sheet.locator('.sh .t')).toHaveText('copperleaf.svg');
     await expect(sheet.locator('[data-preset="rise"]')).toHaveAttribute('aria-pressed', 'true');
     // Drag it to where it starts.
-    const ib = (await page.locator('.ah-ph').boundingBox())!;
-    await dragBy(page, { x: ib.x + ib.width / 2, y: ib.y + ib.height / 2 }, -160, 60);
+    await dragBy(page, await settled(page, '#ah-layer-motion .ah-mgrab'), -160, 60);
     await expect(page.locator('#ah-layer-motion .ah-mghost')).toHaveCount(1);
     // The image counts once in Send, with its motion; Play is there now.
     await expect(changes.locator('[data-a="send"] .c')).toHaveText('1');
     await expect(changes.locator('[data-a="play"]')).toBeVisible();
 
     // An element of the page too.
-    const cta = await center(page, '#hero-primary-cta');
+    const cta = await settled(page, '#hero-primary-cta');
     await page.mouse.click(cta.x, cta.y);
     await sheet.locator('[data-preset="pop"]').click();
     await expect(changes.locator('[data-a="send"] .c')).toHaveText('2');
@@ -221,8 +235,8 @@ test.describe('0.3 Motion', () => {
     // Back in Place, the image's panel says how it moves.
     // (Choosing the button may have scrolled the page to keep it clear of the panel: measure again.)
     await page.locator('#ah-d-place').click();
-    const ib2 = (await page.locator('.ah-ph').boundingBox())!;
-    await page.mouse.click(ib2.x + ib2.width / 2, ib2.y + ib2.height / 2);
+    const ib = await settled(page, '.ah-ph');
+    await page.mouse.click(ib.x, ib.y);
     await expect(placeSheet).toContainText('Path · In view · Gentle');
 
     // One card lists both; one task carries both.
