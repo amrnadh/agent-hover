@@ -342,6 +342,8 @@ export interface Placement {
   opacity?: number;
   alt?: string;
   video?: { loop: boolean; muted: boolean; autoplay: boolean };
+  /** Animate: how it moves once it's on the page. */
+  motion?: Motion;
 }
 
 const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
@@ -394,6 +396,7 @@ function placementLines(p: Placement): string[] {
   if (p.alt?.trim()) out.push(`- Alt text: “${p.alt.trim()}”.`);
   else if (kind !== 'video') out.push('- No alt text was given: treat it as decorative (alt="") unless it clearly carries meaning.');
   if (kind === 'SVG') out.push('- It is an SVG: check it before inlining (no scripts or external references); an <img> works too.');
+  if (p.motion) out.push(`- Motion: animate the ${kind === 'video' ? 'video' : 'image'} with these exact values (from its spot above):`, ...motionLines(p.motion).map((l) => '  ' + l));
   return out;
 }
 
@@ -414,6 +417,7 @@ export function formatPlaceRequest(items: Array<{ facts: PromptFacts; placement:
     'Use the layout the component already has where the spot lines up with it (a corner, the center, the next spot in a row or column); use positioning inside the element only where it overlaps other content. Keep the rest of the page as it is.',
     `Don't reference ${code('.agent-hover/')} from the code: that folder is temporary and not committed.`,
   ];
+  if (items.some((i) => i.placement.motion)) what.push(`For the motion, use the animation library the project already uses (for example Motion or GSAP); without one, use CSS. With ${code('prefers-reduced-motion: reduce')}, show it in its spot without the movement.`);
   if (note.trim()) what.push('', note.trim());
   const parts = [title, `## What to do\n${what.join('\n')}`];
   items.forEach((it, i) => {
@@ -522,4 +526,25 @@ export function formatMotionRequest(items: Array<{ facts: PromptFacts; motion: M
     if (src) parts.push(src);
   }
   return parts.join('\n\n') + '\n';
+}
+
+/** One level deeper: `# A` becomes `## A`, so a whole request can sit under a heading of its own. */
+const demote = (md: string) => md.trimEnd().split('\n').map((l) => (/^#{1,5} /.test(l) ? '#' + l : l)).join('\n');
+
+/**
+ * Place and Animate sent together: one request with both parts, the note once at the top. Either part alone is
+ * its own request, as before.
+ */
+export function formatChangesRequest(
+  placed: Array<{ facts: PromptFacts; placement: Placement }>,
+  moving: Array<{ facts: PromptFacts; motion: Motion }>,
+  note = '',
+): string {
+  if (!moving.length) return formatPlaceRequest(placed, note);
+  if (!placed.length) return formatMotionRequest(moving, note);
+  const imgs = `${placed.length} ${placed.length === 1 ? 'image' : 'images'}`;
+  const els = `${moving.length} ${moving.length === 1 ? 'element' : 'elements'}`;
+  const what = ['There are two parts: place the assets, then animate the elements. Do both.'];
+  if (note.trim()) what.push('', note.trim());
+  return [`# Place ${imgs} and animate ${els}`, `## What to do\n${what.join('\n')}`, demote(formatPlaceRequest(placed)), demote(formatMotionRequest(moving))].join('\n\n') + '\n';
 }

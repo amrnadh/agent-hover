@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyPreset, bendCount, bendThrough, bendsFromTrail, clampMs, clampScale, delayOf, fitBends, isCurved, keyframes, motionPhrase, motionTag, moves, newMotion,
-  offsetWords, readMotion, routeD, routePoints, throughPoints, type Motion,
+  motionValues, offsetWords, readMotion, routeD, routePoints, throughPoints, type Motion,
 } from '../lib/motion.js';
-import { formatMotionRequest, motionLines, type PromptFacts } from '../lib/prompt-format.js';
+import { formatChangesRequest, formatMotionRequest, formatPlaceRequest, motionLines, type Placement, type PromptFacts } from '../lib/prompt-format.js';
 
 const facts: PromptFacts = {
   element: { label: 'h1', tag: 'h1', isComponent: false, selector: '#hero-headline', classes: ['text-5xl'], size: { width: 600, height: 120 }, text: 'Invoicing that gets you paid on time' },
@@ -182,5 +182,42 @@ describe('formatMotionRequest', () => {
     expect(p).toContain('## 1. h1');
     expect(p).toContain('## 2. span.avatar');
     expect(p).toContain('- Starts: at its place, transparent (opacity 0).');
+  });
+});
+
+describe('Place and Animate together', () => {
+  const placement: Placement = {
+    assetPath: '.agent-hover/place/a1.png', mime: 'image/png', fileName: 'sticker.png', publicDir: 'public', width: 240, height: 150,
+    relation: 'on', offset: { x: 20, y: 10 }, box: { width: 600, height: 120 },
+  };
+
+  it('a placed image with a motion says how it moves, under its spot', () => {
+    const p = formatPlaceRequest([{ facts, placement: { ...placement, motion: path() } }]);
+    expect(p).toContain('- Motion: animate the image with these exact values (from its spot above):');
+    expect(p).toContain('  - Starts: 300px left of and 100px above its place');
+    expect(p).toContain('`prefers-reduced-motion: reduce`');
+    expect(formatPlaceRequest([{ facts, placement }])).not.toContain('Motion');
+  });
+
+  it('both parts in one request: one title, the note once, each part a level down', () => {
+    const p = formatChangesRequest([{ facts, placement }], [{ facts, motion: rise }], 'Keep it calm.');
+    expect(p.startsWith('# Place 1 image and animate 1 element\n')).toBe(true);
+    expect(p.match(/Keep it calm\./g)).toHaveLength(1);
+    expect(p).toContain('\n## Place an image: ');
+    expect(p).toContain('\n### What to do');
+    expect(p).toContain('\n## Animate ');
+    expect(p).not.toMatch(/^# Animate/m);
+  });
+
+  it('either part alone is its own request, as before', () => {
+    expect(formatChangesRequest([{ facts, placement }], [], 'n')).toBe(formatPlaceRequest([{ facts, placement }], 'n'));
+    expect(formatChangesRequest([], [{ facts, motion: rise }], 'n')).toBe(formatMotionRequest([{ facts, motion: rise }], 'n'));
+  });
+
+  it('the exact values a task carries', () => {
+    const v = motionValues(path({ trigger: 'hover', repeat: 'loop' }));
+    expect(v).toMatchObject({ dx: -300, dy: -100, fade: false, repeat: 'once', dur: 650 });
+    expect(v.path).toMatch(/^M-300 -100 /);
+    expect(motionValues(newMotion('fade')).path).toBeNull();
   });
 });

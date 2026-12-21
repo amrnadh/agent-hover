@@ -19,13 +19,13 @@ export function setupToast(app: OverlayApp) {
   const el = shadow.getElementById('ah-toast') as HTMLElement;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
-  /** Above the dock wherever it is; above a card that sits on the dock (Talk & point, Place's send card). Called again when one opens. */
+  /** Above the dock wherever it is; above a card or panel that sits on the dock (Talk & point, Send, Place, Animate). Called again when one opens or closes. */
   function placeToast() {
     if (el.hidden) return;
     const dock = shadow.getElementById('ah-dock');
     const d = dock && !dock.hidden ? dock.getBoundingClientRect() : null;
     const above = d && d.top > window.innerHeight / 2 && !dock!.classList.contains('vertical');
-    const cards = ['ah-talk', 'ah-place-card'].map((id) => shadow.getElementById(id)).filter((c) => c && !c.hidden).map((c) => c!.getBoundingClientRect()).filter((r) => r.top > window.innerHeight / 2);
+    const cards = ['ah-talk', 'ah-send-card', 'ah-place-sheet', 'ah-motion-sheet'].map((id) => shadow.getElementById(id)).filter((c) => c && !c.hidden).map((c) => c!.getBoundingClientRect()).filter((r) => r.top > window.innerHeight / 2);
     const floor = cards.length ? Math.min(...cards.map((r) => r.top)) : above ? d!.top : null;
     el.style.bottom = floor != null ? `${Math.round(window.innerHeight - floor + 10)}px` : '';
   }

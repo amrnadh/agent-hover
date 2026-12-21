@@ -289,6 +289,8 @@ export interface PlacePayload {
   rotation?: number;
   /** CSS selector of the element it sits on. */
   on?: string;
+  /** Animate: how the placed image moves (same values as a motion entry, without `on`). */
+  motion?: Omit<MotionPayload, 'on'>;
 }
 
 export interface AgentTaskResult {

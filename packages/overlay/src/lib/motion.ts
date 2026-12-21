@@ -265,3 +265,11 @@ export function readMotion(v: any): Motion | null {
     idx: typeof v.idx === 'number' ? v.idx : 0,
   };
 }
+
+/** The exact values the task carries (the prompt says the same in words). */
+export function motionValues(m: Motion) {
+  return {
+    dx: m.dx, dy: m.dy, bends: m.bends.map((b) => ({ ...b })), path: moves(m) ? routeD(m) : null, s: m.s, fade: m.fade && canFade(m),
+    preset: m.preset, trigger: m.trigger, feel: m.feel, dur: durationOf(m), ease: FEELS[m.feel].css, delay: delayOf(m), repeat: canRepeat(m) ? m.repeat : ('once' as RepeatKey), order: m.order,
+  };
+}

@@ -1,11 +1,9 @@
 import { byDock, esc } from '../lib/ui.js';
 import { icon } from '../lib/icon.js';
 import { buildCSSSelector } from '../lib/dom.js';
-import { prettyAgentName } from '../lib/task-status.js';
-import { formatMotionRequest } from '../lib/prompt-format.js';
 import {
-  FEELS, ORDERS, PRESETS, REPEATS, TRIGGERS, applyPreset, bendThrough, bendsFromTrail, canFade, canRepeat, clampMs, clampScale, cloneMotion, delayOf,
-  durationOf, fitBends, keyframes, motionPhrase, motionTag, moves, newMotion, readMotion, routeD, routePoints, throughPoints,
+  FEELS, ORDERS, PRESETS, REPEATS, TRIGGERS, applyPreset, bendThrough, bendsFromTrail, canRepeat, clampMs, clampScale, cloneMotion, delayOf,
+  durationOf, fitBends, keyframes, motionPhrase, motionTag, motionValues, moves, newMotion, readMotion, routePoints, throughPoints,
   type Motion, type Point, type PresetKey, type RepeatKey,
 } from '../lib/motion.js';
 import type { OverlayApp } from '../app/context.js';
@@ -13,11 +11,13 @@ import type { OverlayApp } from '../app/context.js';
 /**
  * Motion (M): click what should move (⇧ for more), then drag it to where it starts. The line from there to its place
  * is the route: drag its points to bend it, the corner of the dashed start to size it. Presets, when it plays and how
- * it feels sit in the panel on the dock; Play plays everything as the page would; Send gives the agent exact values.
+ * it feels sit in the panel on the dock. Play and Send are in the dock row, shared with Place (features/changes.ts);
+ * a placed image can move too (its Animate button), and is sent with its image.
  * See docs/design/motion-place-simple.html for the design.
  */
-interface Item { id: number; node: HTMLElement; stack: any[]; idx: number; m: Motion | null }
-interface Saved { sel: string; m: Motion }
+/** `placed`: a placed image's id (Place); its node is whichever copy of the image shows. */
+interface Item { id: number; node: HTMLElement; stack: any[]; idx: number; m: Motion | null; placed?: number }
+interface Saved { sel?: string; place?: number; m: Motion }
 type Drag = { kind: 'grab' | 'ghost' | 'bend' | 'scale'; id: number; bi: number; x0: number; y0: number; on: boolean; trail: Point[]; m0: Map<number, Motion | null>; shift: boolean; cursor: string };
 
 const HISTORY = 100;
@@ -28,21 +28,21 @@ export function setupMotion(app: OverlayApp) {
   Object.assign(api, {
     toggleMotion, isMotionOpen, motionKey, motionEscape, motionPick, motionHover, isMotionChosen, motionModeChanged,
     motionCount: () => animated().length,
+    // For the dock row and the send card (features/changes.ts).
+    motionSendCount: () => onPage().length, motionAny: () => animated().length > 0, motionRows, motionRemove, motionBuild, motionSent,
+    motionPlaying: () => playing, motionPlay: startPlay, motionStop: stopPlay, motionRender: () => { renderLayer(); renderSheet(); },
+    // For Place: a placed image's motion, and its Animate button.
+    motionOfPlaced, animatePlaced, motionPickPlaced, motionRemovePlaced, motionRefresh: () => { if (refresh()) changed(false); },
   });
 
   const $ = (id: string) => shadow.getElementById(id) as HTMLElement;
   const layer = $('ah-layer-motion');
-  const pal = $('ah-d-mpal');
   const btn = $('ah-d-motion');
-  const countEl = $('ah-d-motion-count');
   const sheet = $('ah-motion-sheet');
-  const card = $('ah-motion-card');
 
   let items: Item[] = [];
   let sel: number[] = [];
   let seq = 1;
-  let cardOpen = false;
-  let sending = false;
   let timingOpen = false;
   let playing = false;
   let drag: Drag | null = null;
@@ -55,7 +55,19 @@ export function setupMotion(app: OverlayApp) {
   const byId = (id: number) => items.find((i) => i.id === id) || null;
   const chosen = () => sel.map(byId).filter((i): i is Item => !!i && i.node.isConnected);
   const animated = () => items.filter((i): i is Item & { m: Motion } => !!i.m && i.node.isConnected);
-  const nameOf = (it: Item) => api.nameFor(it.stack[it.idx]) || api.nameFor({ isDomElement: true, element: it.node });
+  /** Animated elements of the page itself (placed images go with their image). */
+  const onPage = () => animated().filter((i) => !i.placed);
+  const nameOf = (it: Item) => (it.placed ? api.placedName?.(it.placed) || 'Image' : api.nameFor(it.stack[it.idx]) || api.nameFor({ isDomElement: true, element: it.node }));
+  /** A placed image shows as one node or another (floating, in the layout, behind the text): follow it. True when one changed. */
+  function refresh(): boolean {
+    let moved = false;
+    for (const i of items) {
+      if (!i.placed) continue;
+      const n = api.placedNode?.(i.placed) as HTMLElement | null;
+      if (n && n !== i.node) { stop(i.node); i.node = n; moved = true; }
+    }
+    return moved;
+  }
   /** Items nothing is set on go once they're no longer chosen. */
   const tidy = () => { items = items.filter((i) => i.m || sel.includes(i.id)); };
 
@@ -172,6 +184,7 @@ export function setupMotion(app: OverlayApp) {
       views.forEach((i) => io!.observe(i.node));
     } else views.forEach((i) => play(i, { full: true }));
     changed(false);
+    api.placeRender?.();
   }
   function stopPlay() {
     if (!playing) return;
@@ -181,6 +194,7 @@ export function setupMotion(app: OverlayApp) {
     hoverItem = null;
     stopAll();
     changed(false);
+    api.placeRender?.();
   }
 
   // ---------- open, close, choose ----------
@@ -205,7 +219,6 @@ export function setupMotion(app: OverlayApp) {
       sel = [];
       timingOpen = false;
       tidy();
-      if (cardOpen) closeCard();
     }
     changed(false);
   }
@@ -260,7 +273,7 @@ export function setupMotion(app: OverlayApp) {
       if (sheet.hidden) return;
       const r = node.getBoundingClientRect(), s = sheet.getBoundingClientRect();
       const over = r.bottom + 60 - s.top;
-      if (over > 0 && r.top - over > 12 && s.top > window.innerHeight / 2) window.scrollBy({ top: over, behavior: 'smooth' });
+      if (over > 0 && r.top - over > 12 && s.top > window.innerHeight / 2) window.scrollBy({ top: over, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
   }
 
@@ -285,6 +298,56 @@ export function setupMotion(app: OverlayApp) {
     for (const c of list) { stop(c.node); c.m = null; }
     changed();
     api.toast(list.length === 1 ? `Motion removed from ${nameOf(list[0])}` : `Motion removed from ${list.length} elements`, { action: 'Undo', onAction: undo });
+  }
+  /** Taken out in the send card. */
+  function motionRemove(id: number) {
+    const it = byId(id);
+    if (!it?.m) return;
+    commit('remove motion');
+    stop(it.node);
+    it.m = null;
+    tidy();
+    changed();
+    api.toast(`Motion removed from ${nameOf(it)}`, { action: 'Undo', onAction: undo });
+  }
+
+  // ---------- placed images (Place) ----------
+  const ofPlaced = (pid: number) => items.find((i) => i.placed === pid) || null;
+  function motionOfPlaced(pid: number): Motion | null {
+    const it = ofPlaced(pid);
+    return it?.m && it.node.isConnected ? it.m : null;
+  }
+  /** Place's Animate: switch to Animate with the image chosen; a new one rises in, ready to drag to where it starts. */
+  function animatePlaced(pid: number) {
+    const node = api.placedNode?.(pid) as HTMLElement | null;
+    if (!node) return;
+    if (!isMotionOpen()) api.setMode('motion');
+    let it = ofPlaced(pid);
+    if (!it) { it = { id: seq++, node, stack: [], idx: 0, m: null, placed: pid }; items.push(it); }
+    it.node = node;
+    sel = [it.id];
+    if (!it.m) {
+      commit('animate');
+      it.m = newMotion('rise');
+      it.m.bends = fitBends(it.m);
+    }
+    tidy();
+    changed();
+    preview();
+    keepClear(node);
+  }
+  /** A click on a placed image while Animate is on. */
+  function motionPickPlaced(pid: number, add = false) {
+    const node = api.placedNode?.(pid) as HTMLElement | null;
+    if (!node) return;
+    const stack = [{ isDomElement: true, element: node }];
+    let it = ofPlaced(pid);
+    if (!it) { it = { id: seq++, node, stack, idx: 0, m: null, placed: pid }; items.push(it); }
+    motionPick([{ isDomElement: true, element: it.node }], 0, add);
+  }
+  function motionRemovePlaced(pid: number) {
+    const it = ofPlaced(pid);
+    if (it) motionRemove(it.id);
   }
 
   // ---------- drawing on the page ----------
@@ -368,17 +431,17 @@ export function setupMotion(app: OverlayApp) {
 
   // ---------- render ----------
   function changed(save = true) {
+    refresh();
     renderPal();
     renderLayer();
     renderSheet();
-    renderCard();
     if (save) persist();
   }
   api.onLayout(() => { if (isMotionOpen()) { renderLayer(); placeSheet(); } });
 
   const inBox = (p: Point, cx: number, cy: number, w: number, h: number) => Math.abs(p.x - cx) <= w / 2 + 4 && Math.abs(p.y - cy) <= h / 2 + 4;
   function renderLayer() {
-    if (!isMotionOpen() || playing) { layer.innerHTML = ''; return; }
+    if (!isMotionOpen() || playing || api.isSendOpen?.()) { layer.innerHTML = ''; return; }
     const on = chosen();
     let h = '', svg = '';
     for (const it of animated()) {
@@ -444,30 +507,11 @@ export function setupMotion(app: OverlayApp) {
     play(it);
   });
 
-  // The dock row: Play and Send once something moves; Stop while it plays.
+  // The dock row (Play, Send, Stop) is shared with Place: features/changes.ts.
   function renderPal() {
-    const open = isMotionOpen();
-    const n = animated().length;
-    btn.setAttribute('aria-pressed', String(open));
-    countEl.hidden = open || !n;
-    countEl.textContent = String(n);
-    pal.hidden = !open || (!n && !playing);
-    if (pal.hidden) { pal.innerHTML = ''; api.renderDock?.(); return; }
-    const label = api.destination().kind === 'agent' ? 'Send' : 'Copy';
-    pal.innerHTML = playing
-      ? `<span class="ah-mplaying"><i></i>Playing</span><button class="ah-tbtn" data-a="stop" data-tip="Stop" data-key="R">${icon('stop', 12)}<span class="lbl">Stop</span></button>`
-      : `<button class="ah-tbtn" data-a="play" data-tip="Play it as the page would" data-key="R">${icon('play', 12)}<span class="lbl">Play</span></button>`
-        + `<button class="ah-tbtn primary send" data-a="send" data-tip="${label} the motion to your agent" data-key="⌘↵" ${sending ? 'disabled' : ''}><span class="lbl">${label}</span><span class="c">${n}</span></button>`;
-    api.renderDock?.();
+    btn.setAttribute('aria-pressed', String(isMotionOpen()));
+    api.renderChanges?.();
   }
-  pal.addEventListener('click', (e) => {
-    const b = (e.target as Element).closest('button') as HTMLButtonElement | null;
-    if (!b || b.disabled) return;
-    const a = b.dataset.a;
-    if (a === 'play') startPlay();
-    else if (a === 'stop') stopPlay();
-    else if (a === 'send') openCard();
-  });
 
   // ---------- the panel on the dock ----------
   /** One value across the chosen ones, or 'mixed'. Ones with nothing set count as a new motion. */
@@ -479,13 +523,13 @@ export function setupMotion(app: OverlayApp) {
     `<div class="ah-seg" role="group">${Object.entries(opts).map(([k, n]) => `<button data-set="${key}" data-v="${k}" aria-pressed="${v === k}">${esc(n)}</button>`).join('')}</div>${v === 'mixed' ? '<span class="mixed">Mixed</span>' : ''}`;
   const row = (lab: string, body: string) => `<div class="r"><span class="lab">${lab}</span><div class="v">${body}</div></div>`;
   function renderSheet() {
-    if (!isMotionOpen() || cardOpen || playing) { sheet.hidden = true; sheet.innerHTML = ''; return; }
+    if (!isMotionOpen() || api.isSendOpen?.() || playing) { if (!sheet.hidden) { sheet.hidden = true; sheet.innerHTML = ''; api.placeToast?.(); } return; }
     const on = chosen();
     const active = shadow.activeElement as HTMLElement | null;
     // Typing a number: rebuilding would take the field away mid-number.
     if (active?.tagName === 'INPUT' && sheet.contains(active)) return;
     if (!on.length) {
-      sheet.className = 'ah-surface empty';
+      sheet.className = 'ah-surface ah-sheet empty';
       sheet.innerHTML = `<div class="sh"><span class="t">Click what should move</span><span class="grow"></span><span class="k"><kbd>⇧</kbd> more</span></div>`;
     } else {
       const any = on.some((c) => c.m);
@@ -505,13 +549,14 @@ export function setupMotion(app: OverlayApp) {
         body += row('Duration', num('dur', dur, 'Duration') + `<span class="lab2">after</span>` + num('delay', delay, 'Delay'));
         if (trig !== 'hover') body += row('Repeat', seg('repeat', REPEATS, val('repeat')));
       }
-      sheet.className = 'ah-surface';
+      sheet.className = 'ah-surface ah-sheet';
       sheet.innerHTML = `<div class="sh"><span class="t">${esc(title)}</span><span class="grow"></span>`
         + (any ? `<button class="ah-ibtn sm" data-a="rm" data-tip="Remove the motion" data-key="Delete" aria-label="Remove the motion">${icon('trash', 14)}</button>` : '')
         + `<button class="ah-ibtn sm" data-a="close" data-tip="Done" data-key="Esc" aria-label="Done">${icon('x', 14)}</button></div><div class="sb">${body}</div>`;
     }
     sheet.hidden = false;
     placeSheet();
+    api.placeToast?.();
   }
   function placeSheet() { if (!sheet.hidden) byDock(sheet, $('ah-dock'), api.insets()); }
   sheet.addEventListener('click', (e) => {
@@ -553,121 +598,40 @@ export function setupMotion(app: OverlayApp) {
   });
   sheet.addEventListener('focusout', (e) => { const f = e.target as HTMLInputElement; if (f.dataset?.num && f.isConnected) applyTyped(f); });
 
-  // ---------- send card ----------
-  card.innerHTML = `<div class="ctx"><span class="kind" id="ah-motion-kind"></span><span class="grow"></span><button class="ah-ibtn close" data-a="close" title="Close (Esc)" aria-label="Close">${icon('x', 14)}</button></div>
-    <textarea id="ah-motion-input" rows="1" aria-label="A note for the agent" placeholder="Anything the agent should know? (optional)"></textarea>
-    <ol class="ah-prows" id="ah-motion-rows"></ol>
-    <div class="bar"><span class="ah-dest-tag" id="ah-motion-dest"></span><span class="grow"></span><button class="ah-ibtn mic" id="ah-motion-mic" title="Speak instead of typing" aria-label="Speak instead of typing" aria-pressed="false" hidden>${icon('mic')}</button><button class="send" data-a="send" title="Send (⌘↵)" aria-label="Send">${icon('arrow-up', 16)}</button></div>
-    <div class="hint"><span><kbd>⌘↵</kbd> sends</span></div>`;
-  const cardInput = card.querySelector('#ah-motion-input') as HTMLTextAreaElement;
-  const cardRows = card.querySelector('#ah-motion-rows') as HTMLElement;
-  let voiceOn = false;
-  function openCard() {
-    if (!animated().length) return;
+  // ---------- send (features/changes.ts sends it, with any placed images) ----------
+  function motionRows() {
+    return onPage().map((it) => ({ key: `motion:${it.id}`, thumb: `<span class="thumb">${it.m.order === 'one' ? `<b>${it.m.idx + 1}</b>` : icon('motion', 16)}</span>`, title: nameOf(it), sub: motionTag(it.m) }));
+  }
+  /** The page's animated elements, read for the prompt; null: none; false: one couldn't be read (it says so). */
+  async function motionBuild() {
+    const list = onPage();
+    if (!list.length) return null;
+    const built: Array<{ facts: any; motion: Motion; it: Item }> = [];
+    for (const it of list) {
+      const stack = it.stack.length && it.stack[0]?.element?.isConnected !== false ? it.stack : api.stackFor(it.node);
+      const b = await api.buildFacts(stack, it.idx).catch(() => null);
+      if (!b) { api.toast('Could not read an animated element'); return false; }
+      built.push({ facts: b.facts, motion: cloneMotion(it.m), it });
+    }
+    const first = built[0].it;
+    const display = built.length === 1 ? `Animate ${nameOf(first)}` : `Animate ${built.length} elements`;
+    return {
+      built: built.map(({ facts, motion }) => ({ facts, motion })),
+      payload: built.map(({ facts, motion: m }) => ({ on: facts.element.selector, ...motionValues(m) })),
+      first: first.node,
+      display,
+      instruction: built.length === 1 ? `Animate ${nameOf(first)}: ${motionPhrase(built[0].motion).toLowerCase()}` : display,
+    };
+  }
+  /** Sent: every motion leaves (a placed image's went with its image). */
+  function motionSent() {
     stopPlay();
-    if (!voiceOn && api.attachVoice) { api.attachVoice(cardInput, card.querySelector('#ah-motion-mic') as HTMLElement); voiceOn = true; }
-    cardOpen = true;
-    changed(false);
-    cardInput.focus();
-  }
-  function closeCard() {
-    cardOpen = false;
-    card.hidden = true;
-    api.stopVoice?.();
-    api.placeToast?.();
-    renderSheet();
-  }
-  function renderCard() {
-    if (!cardOpen) return;
-    const list = animated();
-    if (!list.length) { closeCard(); return; }
-    (card.querySelector('#ah-motion-kind') as HTMLElement).textContent = `Animate ${list.length} element${list.length === 1 ? '' : 's'}`;
-    const d = api.destination();
-    (card.querySelector('#ah-motion-dest') as HTMLElement).innerHTML = `<span class="ah-dot${d.kind === 'agent' ? ' ok' : ''}"></span>${esc(d.kind === 'agent' ? prettyAgentName(d.client) : 'Copy prompt')}`;
-    cardRows.innerHTML = list.map((it) => `<li data-id="${it.id}"><span class="thumb">${it.m.order === 'one' ? `<b>${it.m.idx + 1}</b>` : icon('motion', 16)}</span><span class="where"><b>${esc(nameOf(it))}</b><span>${esc(motionTag(it.m))}</span></span><button class="ah-ibtn" data-rm="${it.id}" aria-label="Remove the motion from ${esc(nameOf(it))}" title="Remove">${icon('x', 12)}</button></li>`).join('');
-    (card.querySelector('.send') as HTMLButtonElement).disabled = sending;
-    card.hidden = false;
-    byDock(card, $('ah-dock'), api.insets());
-    api.placeToast?.();
-  }
-  card.addEventListener('click', (e) => {
-    const b = (e.target as Element).closest('button') as HTMLButtonElement | null;
-    if (!b || b.disabled) return;
-    if (b.dataset.rm) {
-      const it = byId(+b.dataset.rm);
-      if (it?.m) { commit('remove motion'); stop(it.node); it.m = null; tidy(); changed(); api.toast(`Motion removed from ${nameOf(it)}`, { action: 'Undo', onAction: undo }); }
-      return;
-    }
-    if (b.dataset.a === 'close') closeCard();
-    if (b.dataset.a === 'send') void send();
-  });
-  cardInput.addEventListener('input', () => { cardInput.style.height = 'auto'; cardInput.style.height = Math.min(cardInput.scrollHeight, 200) + 'px'; });
-  cardInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(); } });
-
-  async function send() {
-    const list = animated();
-    if (!list.length || sending) return;
-    sending = true;
-    renderPal();
-    renderCard();
-    const dest = api.destination();
-    try {
-      const built: Array<{ facts: any; motion: Motion; it: Item }> = [];
-      for (const it of list) {
-        const stack = it.stack.length && it.stack[0]?.element?.isConnected !== false ? it.stack : api.stackFor(it.node);
-        const b = await api.buildFacts(stack, it.idx).catch(() => null);
-        if (!b) { api.toast('Could not read an animated element'); return; }
-        built.push({ facts: b.facts, motion: cloneMotion(it.m), it });
-      }
-      const note = cardInput.value.trim();
-      const prompt = formatMotionRequest(built.map(({ facts, motion }) => ({ facts, motion })), note);
-      const f0 = built[0].facts;
-      const first = built[0].it;
-      const display = built.length === 1 ? `Animate ${nameOf(first)}` : `Animate ${built.length} elements`;
-      stopAll();
-      items = [];
-      sel = [];
-      hist = [];
-      fut = [];
-      cardInput.value = '';
-      cardInput.style.height = '';
-      cardOpen = false;
-      card.hidden = true;
-      api.stopVoice?.();
-      changed();
-      const result = await api.dispatchToAgent(
-        prompt,
-        {
-          type: 'motion',
-          instruction: note || (built.length === 1 ? `Animate ${nameOf(first)}: ${motionPhrase(built[0].motion).toLowerCase()}` : display),
-          component: f0.component?.name || '',
-          file: f0.element.source?.file || f0.component?.file || '',
-          line: f0.element.source?.line ?? f0.component?.startLine,
-          selector: f0.element.selector,
-          hierarchy: f0.hierarchy,
-          label: f0.element.label,
-          display,
-          motion: built.map(({ facts, motion: m }) => ({
-            on: facts.element.selector, dx: m.dx, dy: m.dy, bends: m.bends, path: moves(m) ? routeD(m) : null, s: m.s, fade: m.fade && canFade(m),
-            preset: m.preset, trigger: m.trigger, feel: m.feel, dur: durationOf(m), ease: FEELS[m.feel].css, delay: delayOf(m), repeat: canRepeat(m) ? m.repeat : 'once', order: m.order,
-          })),
-          ...(dest.client ? { assignee: dest.client } : {}),
-        },
-        { quiet: true, destination: dest.kind },
-      );
-      if (result.task) {
-        api.trackTask(result.task, first.node);
-        const who = dest.client ? prettyAgentName(dest.client) : null;
-        const n = built.length;
-        api.toast(who ? `Sent to ${who} · ${n} animation${n === 1 ? '' : 's'}` : `Queued · no agent connected${result.copied ? ' · also copied' : ''}`, { action: 'View', onAction: () => api.openTaskCard(result.task.id) });
-      } else {
-        api.toast(result.copied ? 'Prompt copied · paste it into any AI tool' : 'Clipboard blocked by the browser');
-      }
-    } finally {
-      sending = false;
-      renderPal();
-      renderCard();
-    }
+    stopAll();
+    items = [];
+    sel = [];
+    hist = [];
+    fut = [];
+    changed();
   }
 
   // ---------- keys ----------
@@ -678,7 +642,7 @@ export function setupMotion(app: OverlayApp) {
     const k = e.key.toLowerCase();
     if (mod && k === 'z') { const did = e.shiftKey ? redo() : undo(); if (did) e.preventDefault(); return did; }
     if (mod && k === 'y' && !e.metaKey) { const did = redo(); if (did) e.preventDefault(); return did; }
-    if (mod && e.key === 'Enter' && animated().length) { e.preventDefault(); if (cardOpen) void send(); else openCard(); return true; }
+    if (mod && e.key === 'Enter' && animated().length) { e.preventDefault(); if (api.isSendOpen?.()) api.sendChanges?.(); else api.openSend?.(); return true; }
     if (mod || e.altKey) return false;
     if (k === 'r' && !e.shiftKey && (playing || animated().length)) { e.preventDefault(); if (playing) stopPlay(); else startPlay(); return true; }
     const on = chosen().filter((c) => c.m);
@@ -694,11 +658,10 @@ export function setupMotion(app: OverlayApp) {
     if ((e.key === 'Delete' || e.key === 'Backspace') && on.length) { e.preventDefault(); removeChosen(); return true; }
     return false;
   }
-  /** Esc, innermost first: playing, the card, the chosen elements. */
+  /** Esc, innermost first: playing, the chosen elements. */
   function motionEscape(): boolean {
-    if (!isMotionOpen() && !cardOpen) return false;
     if (playing) { stopPlay(); return true; }
-    if (cardOpen) { closeCard(); return true; }
+    if (!isMotionOpen()) return false;
     if (sel.length) { deselectMotion(); return true; }
     return false;
   }
@@ -712,22 +675,30 @@ export function setupMotion(app: OverlayApp) {
   function persist() {
     if (restoring) return;
     try {
-      const out: Saved[] = animated().map((i) => ({ sel: buildCSSSelector(i.node), m: cloneMotion(i.m) }));
+      const out: Saved[] = animated().map((i) => (i.placed ? { place: i.placed, m: cloneMotion(i.m) } : { sel: buildCSSSelector(i.node), m: cloneMotion(i.m) }));
       if (out.length) sessionStorage.setItem(key(), JSON.stringify(out)); else sessionStorage.removeItem(key());
     } catch {}
   }
   async function restoreSaved() {
     let raw: any[] = [];
     try { raw = JSON.parse(sessionStorage.getItem(key()) || '[]'); } catch {}
-    const saved = (Array.isArray(raw) ? raw : []).map((s) => (s && typeof s.sel === 'string' ? { sel: s.sel, m: readMotion(s.m) } : null)).filter((s): s is Saved => !!s?.m);
+    const saved = (Array.isArray(raw) ? raw : [])
+      .map((s): Saved | null => {
+        const m = s && readMotion(s.m);
+        if (!m) return null;
+        if (typeof s.place === 'number') return { place: s.place, m };
+        return typeof s.sel === 'string' ? { sel: s.sel, m } : null;
+      })
+      .filter((s): s is Saved => !!s);
     if (!saved.length) return;
     const find = (q: string): HTMLElement | null => { try { const el = document.querySelector(q); return el instanceof HTMLElement && !el.closest('#agent-hover-root') ? el : null; } catch { return null; } };
-    // The app renders after this script runs: wait (briefly) for the elements.
-    for (let t = 0; t < 30 && !saved.every((s) => find(s.sel)); t++) await new Promise((r) => setTimeout(r, 150));
+    const nodeOf = (s: Saved): HTMLElement | null => (s.place ? (api.placedNode?.(s.place) as HTMLElement | null) || null : s.sel ? find(s.sel) : null);
+    // The app renders after this script runs, and placed images come back after it: wait (briefly) for them.
+    for (let t = 0; t < 30 && !saved.every(nodeOf); t++) await new Promise((r) => setTimeout(r, 150));
     for (const s of saved) {
-      const node = find(s.sel);
+      const node = nodeOf(s);
       if (!node || items.some((i) => i.node === node)) continue;
-      items.push({ id: seq++, node, stack: api.stackFor(node), idx: 0, m: s.m });
+      items.push({ id: seq++, node, stack: s.place ? [] : api.stackFor(node), idx: 0, m: s.m, ...(s.place ? { placed: s.place } : {}) });
     }
     if (!items.length) return;
     changed(false);

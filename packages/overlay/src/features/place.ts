@@ -1,8 +1,8 @@
 import { anchorTo, byDock, esc } from '../lib/ui.js';
 import { icon } from '../lib/icon.js';
 import { buildCSSSelector } from '../lib/dom.js';
-import { prettyAgentName } from '../lib/task-status.js';
-import { formatPlaceRequest, type Placement } from '../lib/prompt-format.js';
+import { type Placement } from '../lib/prompt-format.js';
+import { cloneMotion, motionTag, motionValues, type Motion } from '../lib/motion.js';
 import { boxOf, gapsAround, insertBar, insertIndex, isRow } from '../lib/place-geometry.js';
 import { loadPlaced, savePlaced, type StoredItem } from '../lib/place-store.js';
 import type { OverlayApp } from '../app/context.js';
@@ -69,16 +69,21 @@ interface Ins { at: At; bar: { left: number; top: number; right: number; bottom:
  * Place (0.3), like a design tool: images and video go anywhere on the page. Drag them, snap to the edges and centers
  * of what's around with the gaps shown, resize, rotate, align, add versions, remove. They float in Agent Hover's own
  * layer, or, with ⌘ held while dragging, go into the page's layout (the page makes room). ⌘Z / ⇧⌘Z undo and redo,
- * ⌘D duplicates, right-click for the rest. They survive a reload until sent or cleared. Send opens a card listing
- * each one and where it goes; it stages each file in .agent-hover/place/ and tells the agent where each one sits.
+ * ⌘D duplicates, right-click (or ⋯ in the panel) for the rest. The panel on the dock is the same sheet as Animate's,
+ * and an image can be animated from it. They survive a reload until sent or cleared. Send (features/changes.ts) lists
+ * them with any animations; it stages each file in .agent-hover/place/ and tells the agent where each one sits.
  */
 export function setupPlace(app: OverlayApp) {
   const { BRIDGE, fetch, shadow, state, api } = app;
-  Object.assign(api, { openPlace, closePlace: placeEscape, placeEscape, placeKey, isPlaceOpen, togglePlace, placeFiles, placeYield, placeLeaveForComment, placedCount: () => items.length });
+  Object.assign(api, { openPlace, closePlace: placeEscape, placeEscape, placeKey, isPlaceOpen, togglePlace, placeFiles, placeYield, placeLeaveForComment, placedCount: () => items.length,
+    // For the dock row and the send card (features/changes.ts), and for Animate (features/motion.ts).
+    placeCount: () => items.length, placeRows, placeRemove, placeBuild, placeSent, placeLetGo, placeRender: () => renderPal(),
+    placedNode, placedName: (id: number) => { const it = items.find((i) => i.id === id); return it ? it.versions[it.active].name : null; },
+  });
 
   const $ = (id: string) => shadow.getElementById(id) as HTMLElement;
   const layer = $('ah-layer-place');
-  const pal = $('ah-d-pal');
+  const sheet = $('ah-place-sheet');
   const placeBtn = $('ah-d-place');
   const pop = $('ah-pal-pop');
   const frame = $('ah-place-frame');
@@ -90,7 +95,6 @@ export function setupPlace(app: OverlayApp) {
   const dist = $('ah-place-dist');
   const insBar = $('ah-place-ins');
   const menu = $('ah-place-menu');
-  const card = $('ah-place-card');
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
   fileInput.accept = PLACE_TYPES.join(',');
@@ -102,7 +106,8 @@ export function setupPlace(app: OverlayApp) {
   let seq = 1;
   let open = false;
   let popKind: string | null = null;
-  let cardOpen = false;
+  /** The panel's "Alt text, note" is open. */
+  let moreOpen = false;
   let altDown = false;
   /** Files added this session, offered again in the palette. */
   const recent: Asset[] = [];
@@ -112,7 +117,6 @@ export function setupPlace(app: OverlayApp) {
     kind: 'move' | 'resize' | 'rotate'; it: Item; x: number; y: number; left: number; top: number; w: number; corner?: string; cx: number; cy: number;
     targets: DOMRect[]; before: Snap; moved: boolean; ins: Ins | null;
   } = null;
-  let sending = false;
   let hist: Array<{ s: Snap; label: string }> = [];
   let fut: Array<{ s: Snap; label: string }> = [];
 
@@ -176,7 +180,12 @@ export function setupPlace(app: OverlayApp) {
     el.className = 'ah-ph';
     layer.appendChild(el);
     const it: Item = { id, el, versions, active: 0, anchor: null, anchorSel: '', dx: 0, dy: 0, px: 0, py: 0, w: 200, rot: 0, align: null, alt: '', note: '', z: 1, behind: false, op: 1, mode: 'free', at: null, atSel: null, node: null, under: null };
-    el.addEventListener('pointerdown', (e) => { if (e.button === 0) startGesture(e, it, 'move'); });
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      // Animate is on: a click chooses the image to animate (⇧ adds it), it doesn't move it.
+      if (api.isMotionOpen?.()) { e.preventDefault(); e.stopPropagation(); api.motionPickPlaced?.(it.id, e.shiftKey); return; }
+      startGesture(e, it, 'move');
+    });
     el.addEventListener('contextmenu', (e) => openMenu(e, it));
     el.addEventListener('pointerenter', () => { hoverId = it.id; if (altDown) drawAltGaps(); });
     el.addEventListener('pointerleave', () => { if (hoverId === it.id) hoverId = null; });
@@ -414,7 +423,7 @@ export function setupPlace(app: OverlayApp) {
   function changed() {
     unisolate();
     renderPal();
-    renderCard();
+    api.motionRefresh?.();
     api.requestLayout();
     persist();
   }
@@ -439,6 +448,7 @@ export function setupPlace(app: OverlayApp) {
     if (state.selectedTarget) api.deselect?.();
     select(it.id);
     persist();
+    keepClear(it);
     return it;
   }
   function addFiles(files: File[], at?: { x: number; y: number }) {
@@ -519,7 +529,7 @@ export function setupPlace(app: OverlayApp) {
     it.active = it.versions.length - 1;
     paint(it);
     changed();
-    api.toast(`Version ${it.versions.length} · switch between them in the dock`);
+    api.toast(`Version ${it.versions.length} · switch between them in the panel`);
   }
   function setVersion(it: Item, i: number) {
     if (i === it.active) return;
@@ -530,8 +540,10 @@ export function setupPlace(app: OverlayApp) {
   }
   function select(id: number | null) {
     activeId = id;
+    if (id !== null) open = true;
     items.forEach((i) => i.el.classList.toggle('on', i.id === id));
     closePop();
+    closeMenu();
     renderPal();
     api.requestLayout();
   }
@@ -564,7 +576,7 @@ export function setupPlace(app: OverlayApp) {
   function setOpacity(it: Item, pct: number) {
     it.op = Math.max(0, Math.min(100, Math.round(pct))) / 100;
     paint(it);
-    const f = pal.querySelector('#ah-place-op') as HTMLInputElement | null;
+    const f = sheet.querySelector('#ah-place-op') as HTMLInputElement | null;
     if (f && shadow.activeElement !== f) { f.value = String(Math.round(it.op * 100)); f.style.width = f.value.length + 'ch'; }
     api.requestLayout();
   }
@@ -584,12 +596,12 @@ export function setupPlace(app: OverlayApp) {
 
   // ---------- open / close ----------
   function isPlaceOpen() { return open || items.length > 0; }
-  /** P or the dock button: open the palette, or back from one image's tools to the palette. */
+  /** P or the dock button: open the panel, or close it (placed images stay, and Send in the dock keeps them). */
   function togglePlace() {
     // Motion and Place share the dock: P while Motion is on switches to Place.
     if (api.isMotionOpen?.()) { api.setMode('motion'); open = true; renderPal(); return; }
-    if (activeId !== null) { select(null); return; }
-    if (open && !items.length) { open = false; renderPal(); return; }
+    api.closeSend?.();
+    if (open) { if (activeId !== null) select(null); open = false; renderPal(); return; }
     open = true;
     api.stopVoice?.();
     // Place and Comment both want the next click on the page: opening Place turns Comment off.
@@ -604,9 +616,15 @@ export function setupPlace(app: OverlayApp) {
     if (gesture) cancelGesture();
     closeMenu();
     closePop();
-    if (cardOpen) closeCard();
     if (activeId !== null) select(null);
     renderPal();
+  }
+  /** The send card opened: let go of the chosen image. */
+  function placeLetGo() {
+    if (gesture) cancelGesture();
+    closeMenu();
+    closePop();
+    if (activeId !== null) select(null);
   }
   /** Comment took the page clicks: let go of the chosen image, and close Place when nothing is placed yet. */
   function placeLeaveForComment() {
@@ -619,9 +637,8 @@ export function setupPlace(app: OverlayApp) {
     if (gesture) { cancelGesture(); return true; }
     if (!menu.hidden) { closeMenu(); return true; }
     if (popKind) { closePop(); renderPal(); return true; }
-    if (cardOpen) { closeCard(); return true; }
     if (activeId !== null) { select(null); return true; }
-    if (open && !items.length) { open = false; renderPal(); return true; }
+    if (open) { open = false; renderPal(); return true; }
     return false;
   }
   /**
@@ -647,7 +664,7 @@ export function setupPlace(app: OverlayApp) {
     }
     if (mod && k === 'y' && !e.metaKey) { const did = redo(); if (did) e.preventDefault(); return did; }
     if (mod && k === 'd' && it) { e.preventDefault(); duplicate(it); return true; }
-    if (mod && e.key === 'Enter' && items.length) { e.preventDefault(); if (cardOpen) void send(); else openCard(); return true; }
+    if (mod && e.key === 'Enter' && items.length) { e.preventDefault(); if (api.isSendOpen?.()) api.sendChanges?.(); else api.openSend?.(); return true; }
     if (mod || e.altKey || !it) return false;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeItem(it); return true; }
     if (e.key === ']' || e.key === '[') { step(it, e.key === '['); return true; }
@@ -672,49 +689,72 @@ export function setupPlace(app: OverlayApp) {
   window.addEventListener('keyup', (e) => { if (e.key === 'Alt' && altDown) { altDown = false; if (!gesture) dist.replaceChildren(); } });
   window.addEventListener('blur', () => { if (altDown) { altDown = false; if (!gesture) dist.replaceChildren(); } });
 
-  // ---------- the palette in the dock ----------
+  // ---------- the panel on the dock: the same sheet as Animate's ----------
   placeBtn.onclick = togglePlace;
+  const row = (lab: string, body: string) => `<div class="r"><span class="lab">${lab}</span><div class="v">${body}</div></div>`;
+  const bg = (a: Asset) => (a.mime.startsWith('video/') ? '' : `background-image:url('${a.url}')`);
   function renderPal() {
-    const shown = isPlaceOpen() && !api.isMotionOpen?.();
-    placeBtn.setAttribute('aria-pressed', String(shown));
-    pal.hidden = !shown;
-    if (!shown) { api.renderDock?.(); return; }
-    // Typing an opacity: rebuilding would take the field away mid-number.
-    if (opField() && shadow.activeElement === opField()) return;
-    const it = act();
-    const send = items.length
-      ? `<span class="placed">${items.length} placed</span><button class="ah-tbtn primary send" data-a="send" data-tip="${esc(sendTip())}" data-key="⌘↵" ${sending ? 'disabled' : ''}>${icon('send', 14)}<span class="lbl">${api.destination().kind === 'agent' ? 'Send' : 'Copy'}</span></button>`
-      : '';
-    const undoBtn = hist.length ? `<button class="ah-ibtn" data-a="undo" data-tip="Undo ${esc(hist[hist.length - 1].label)}" data-key="⌘Z" aria-label="Undo">${icon('undo', 15)}</button>` : '';
-    if (!it) {
-      const thumbs = recent.map((a, i) => `<button class="pt" data-r="${i}" data-tip="Drag onto the page, or click to add" aria-label="Add ${esc(a.name)} again" style="background-image:url('${a.url}')"></button>`).join('');
-      pal.innerHTML = `${thumbs}<button class="ah-tbtn add" data-a="pick" data-tip="Add an image or video from your computer">${icon('plus', 14)}${recent.length ? '' : '<span class="lbl">Add image</span>'}</button>`
-        + (items.length ? `<span class="ah-sep"></span>${undoBtn}${send}` : `${undoBtn || '<span class="palhint">or drop / paste it on the page</span>'}`)
-        + `<button class="ah-ibtn" data-a="close" data-tip="${items.length ? 'Remove all' : 'Close'}" aria-label="${items.length ? 'Remove all placed images' : 'Close'}">${icon(items.length ? 'trash' : 'back', 14)}</button>`;
-    } else {
-      const vers = it.versions.map((v, i) => `<button class="pt sm" data-v="${i}" aria-pressed="${i === it.active}" data-tip="Version ${i + 1} · ${esc(v.name)}" aria-label="Version ${i + 1}" style="background-image:url('${v.url}')"></button>`).join('')
-        + (it.versions.length < MAX_VERSIONS ? `<button class="ah-ibtn sm" data-a="version" data-tip="Try another version here" aria-label="Add a version">${icon('plus', 14)}</button>` : '');
-      const free = it.mode === 'free';
-      const pct = Math.round(it.op * 100);
-      pal.innerHTML = `<button class="ah-ibtn" data-a="back" data-tip="Add another image" aria-label="Add another image">${icon('back', 14)}</button><span class="vers">${vers}</span><span class="ah-sep"></span>
-        ${free ? `<button class="ah-ibtn" data-a="align" data-tip="${it.align ? 'Aligned ' + esc(ALIGN_LABEL[it.align]) : 'Align on what it sits on'}" aria-label="Align" aria-pressed="${popKind === 'align'}">${icon('align')}</button>` : ''}
-        <button class="ah-ibtn" data-a="rotate" data-tip="Rotate 90°" aria-label="Rotate">${icon('rotate')}${it.rot ? `<span class="deg">${it.rot}°</span>` : ''}</button>
-        ${free ? `<button class="ah-ibtn" data-a="behind" aria-label="Behind the text" aria-pressed="${it.behind}" data-tip="${it.behind ? 'Bring it in front of the text' : `Put it behind the text${it.anchor?.isConnected ? ' of ' + esc(name(it.anchor)) : ''}`}" data-key="${it.behind ? ']' : '['}">${icon('behind')}</button>` : ''}
-        <label class="ah-opf" data-tip="Opacity · drag the icon, or click and type" data-key="1–9, 0"><span class="knob">${icon('opacity', 15)}</span><input id="ah-place-op" value="${pct}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Opacity, percent" style="width:${String(pct).length}ch"><span class="pct">%</span></label><span class="ah-sep"></span>
-        <button class="ah-tbtn" data-a="alt" aria-pressed="${popKind === 'alt'}" data-tip="Alt text">${it.alt ? 'Alt ✓' : 'Alt'}</button>
-        <button class="ah-tbtn" data-a="note" aria-pressed="${popKind === 'note'}" data-tip="A note for the agent">${it.note ? 'Note ✓' : 'Note'}</button>
-        <button class="ah-ibtn" data-a="dup" data-tip="Duplicate" data-key="⌘D" aria-label="Duplicate">${icon('dup', 15)}</button>
-        <button class="ah-ibtn" data-a="del" data-tip="Remove" data-key="Delete" aria-label="Remove">${icon('trash')}</button><span class="ah-sep"></span>${undoBtn}${send}`;
-    }
-    api.renderDock?.();
+    placeBtn.setAttribute('aria-pressed', String(open && !api.isMotionOpen?.()));
+    renderSheet();
+    api.renderChanges?.();
   }
-  function sendTip() { const d = api.destination(); return d.kind === 'agent' ? `Send to ${prettyAgentName(d.client)}` : 'Copy the prompt'; }
-  const opField = () => pal.querySelector('#ah-place-op') as HTMLInputElement | null;
+  function renderSheet() {
+    const shown = open && !api.isMotionOpen?.() && !api.isSendOpen?.() && !api.motionPlaying?.();
+    if (!shown) { if (!sheet.hidden) { sheet.hidden = true; sheet.innerHTML = ''; sheetHtml = ''; api.placeToast?.(); } return; }
+    // Typing (the opacity, alt text, a note): rebuilding would take the field away mid-word.
+    const active = shadow.activeElement as HTMLElement | null;
+    if (active && sheet.contains(active) && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
+    const it = act();
+    let html: string;
+    if (!it) {
+      const thumbs = recent.map((a, i) => `<button class="pt" data-r="${i}" data-tip="Drag onto the page, or click to add" aria-label="Add ${esc(a.name)} again" style="${bg(a)}">${a.mime.startsWith('video/') ? icon('image', 14) : ''}</button>`).join('');
+      html = `<div class="sh"><span class="t">Add an image</span><span class="grow"></span>`
+        + (items.length ? `<button class="ah-ibtn sm" data-a="clear" data-tip="Remove all placed" aria-label="Remove all placed images">${icon('trash', 14)}</button>` : '')
+        + `<button class="ah-ibtn sm" data-a="close" data-tip="Done" data-key="Esc" aria-label="Done">${icon('x', 14)}</button></div>`
+        + `<div class="sb"><div class="tiles">${thumbs}<button class="ah-tbtn outline" data-a="pick">${icon('file', 14)}<span class="lbl">Choose…</span></button></div><span class="hintt">or drop or paste one on the page</span></div>`;
+    } else {
+      const a = it.versions[it.active];
+      const video = a.mime.startsWith('video/');
+      const pct = Math.round(it.op * 100);
+      const vers = it.versions.map((v, i) => `<button class="pt sm" data-v="${i}" aria-pressed="${i === it.active}" data-tip="Version ${i + 1} · ${esc(v.name)}" aria-label="Version ${i + 1}" style="${bg(v)}"></button>`).join('')
+        + (it.versions.length < MAX_VERSIONS ? `<button class="ah-ibtn sm" data-a="version" data-tip="Try another version here" aria-label="Add a version" aria-pressed="${popKind === 'version'}">${icon('plus', 14)}</button>` : '');
+      const m = (api.motionOfPlaced?.(it.id) as Motion | null) || null;
+      let body = row('Versions', `<span class="tiles">${vers}</span>`);
+      if (it.mode === 'free') body += row('Behind', `<button class="ah-msw" role="switch" data-a="behind" aria-checked="${it.behind}" aria-label="Behind the text" data-tip="${it.behind ? 'Bring it in front of the text' : `Put it behind the text${it.anchor?.isConnected ? ' of ' + esc(name(it.anchor)) : ''}`}" data-key="${it.behind ? ']' : '['}"></button>`);
+      body += row('Opacity', `<label class="ah-opf" data-tip="Drag the icon, or click and type" data-key="1–9, 0"><span class="knob">${icon('opacity', 15)}</span><input id="ah-place-op" value="${pct}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Opacity, percent" style="width:${String(pct).length}ch"><span class="pct">%</span></label>`);
+      body += row('Motion', m ? `<span class="tag">${esc(motionTag(m))}</span><button class="anim" data-a="animate">Edit</button>` : `<button class="anim" data-a="animate">${icon('motion', 15)}Animate</button>`);
+      body += `<button class="more" data-a="more" aria-expanded="${moreOpen}">${video ? 'Note' : 'Alt text, note'}${icon('chev-down', 12)}</button>`;
+      if (moreOpen) {
+        if (!video) body += row('Alt text', `<input class="txt" id="ah-place-alt" placeholder="What it shows (empty if decorative)" value="${esc(it.alt)}" autocomplete="off">`);
+        body += row('Note', `<textarea class="txt" id="ah-place-note" rows="2" placeholder="For the agent, e.g. round the corners">${esc(it.note)}</textarea>`);
+      }
+      html = `<div class="sh"><span class="thumb" style="${bg(a)}"></span><span class="t">${esc(a.name)}</span><span class="grow"></span>`
+        + `<button class="ah-ibtn sm" data-a="menu" data-tip="More" aria-label="More" aria-haspopup="menu" aria-pressed="${!menu.hidden}">${icon('more', 16)}</button>`
+        + `<button class="ah-ibtn sm" data-a="done" data-tip="Done" data-key="Esc" aria-label="Done">${icon('x', 14)}</button></div><div class="sb">${body}</div>`;
+    }
+    // The same as before: leave it, so what's under the pointer (and a field's focus) stays put.
+    if (html !== sheetHtml) { sheet.innerHTML = html; sheetHtml = html; }
+    sheet.hidden = false;
+    byDock(sheet, $('ah-dock'), api.insets());
+    api.placeToast?.();
+  }
+  let sheetHtml = '';
+  /** The panel sits on the dock: scroll a new image up if the panel would cover it. */
+  function keepClear(it: Item) {
+    requestAnimationFrame(() => {
+      if (sheet.hidden || !items.includes(it)) return;
+      const r = rectOf(it), s = sheet.getBoundingClientRect();
+      const h = it.mode === 'layout' ? r.height : it.el.offsetHeight || r.height;
+      const over = r.top + h + 24 - s.top;
+      if (over > 0 && r.top - over > 12 && s.top > window.innerHeight / 2) window.scrollBy({ top: over, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+  }
+  const opField = () => sheet.querySelector('#ah-place-op') as HTMLInputElement | null;
 
   // Opacity, as in design tools: drag the icon left or right (1% per 2px, Shift: steps of 10), or click the number
   // and type (Enter or leaving the field sets it, Esc puts it back, ↑ ↓ step by 1, Shift by 10).
   let scrub: { it: Item; x: number; from: number; moved: boolean; cursor: string } | null = null;
-  pal.addEventListener('pointerdown', (e) => {
+  sheet.addEventListener('pointerdown', (e) => {
     const g = (e.target as Element).closest('.ah-opf .knob');
     const it = act();
     if (!g || !it || e.button !== 0) return;
@@ -723,7 +763,7 @@ export function setupPlace(app: OverlayApp) {
     (g as HTMLElement).setPointerCapture?.(e.pointerId);
     document.documentElement.style.cursor = 'ew-resize';
   });
-  pal.addEventListener('pointermove', (e) => {
+  sheet.addEventListener('pointermove', (e) => {
     if (!scrub) return;
     const d = (e.clientX - scrub.x) / 2;
     if (!scrub.moved && Math.abs(d) < 1) return;
@@ -739,25 +779,34 @@ export function setupPlace(app: OverlayApp) {
     document.documentElement.style.cursor = cursor;
     if (moved) changed();
   };
-  pal.addEventListener('pointerup', endScrub);
-  pal.addEventListener('pointercancel', endScrub);
+  sheet.addEventListener('pointerup', endScrub);
+  sheet.addEventListener('pointercancel', endScrub);
   // Clicking in selects the whole number, so typing replaces it. Safari drops that selection on the click's
   // mouseup, so the first mouseup after focusing is ignored.
   let justFocused = false;
-  pal.addEventListener('focusin', (e) => { if ((e.target as Element).id === 'ah-place-op') { (e.target as HTMLInputElement).select(); justFocused = true; } });
-  pal.addEventListener('mouseup', (e) => { if (justFocused && (e.target as Element).id === 'ah-place-op') e.preventDefault(); justFocused = false; });
-  pal.addEventListener('input', (e) => { const f = e.target as HTMLInputElement; if (f.id === 'ah-place-op') f.style.width = Math.max(1, f.value.length) + 'ch'; });
+  sheet.addEventListener('focusin', (e) => { if ((e.target as Element).id === 'ah-place-op') { (e.target as HTMLInputElement).select(); justFocused = true; } });
+  sheet.addEventListener('mouseup', (e) => { if (justFocused && (e.target as Element).id === 'ah-place-op') e.preventDefault(); justFocused = false; });
+  sheet.addEventListener('input', (e) => {
+    const f = e.target as HTMLInputElement;
+    const it = act();
+    if (f.id === 'ah-place-op') f.style.width = Math.max(1, f.value.length) + 'ch';
+    if (!it) return;
+    if (f.id === 'ah-place-alt') { it.alt = f.value; persist(); }
+    if (f.id === 'ah-place-note') { it.note = f.value; persist(); }
+  });
   /** Sets what was typed (a number from 0 to 100); anything else puts the field back. */
   function applyTyped(f: HTMLInputElement) {
     const it = act();
     if (!it) return;
     const v = parseInt(f.value, 10);
-    if (!Number.isNaN(v) && Math.max(0, Math.min(100, v)) !== Math.round(it.op * 100)) { commit('opacity'); setOpacity(it, v); persist(); renderCard(); }
+    if (!Number.isNaN(v) && Math.max(0, Math.min(100, v)) !== Math.round(it.op * 100)) { commit('opacity'); setOpacity(it, v); persist(); api.renderChanges?.(); }
     f.value = String(Math.round(it.op * 100));
     f.style.width = f.value.length + 'ch';
   }
-  pal.addEventListener('keydown', (e) => {
+  sheet.addEventListener('keydown', (e) => {
     const f = e.target as HTMLInputElement;
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && items.length) { e.preventDefault(); f.blur(); api.openSend?.(); return; }
+    if (f.id === 'ah-place-alt' && e.key === 'Enter') { e.preventDefault(); f.blur(); renderSheet(); return; }
     if (f.id !== 'ah-place-op') return;
     const it = act();
     if (e.key === 'Enter') { e.preventDefault(); applyTyped(f); f.blur(); renderPal(); }
@@ -772,35 +821,40 @@ export function setupPlace(app: OverlayApp) {
       persist();
     }
   });
-  pal.addEventListener('focusout', (e) => { const f = e.target as HTMLInputElement; if (f.id === 'ah-place-op') { applyTyped(f); setTimeout(renderPal); } });
+  sheet.addEventListener('focusout', (e) => {
+    const f = e.target as HTMLInputElement;
+    if (f.id === 'ah-place-op') { applyTyped(f); setTimeout(renderPal); }
+    else if (f.id === 'ah-place-alt' || f.id === 'ah-place-note') setTimeout(() => { if (!sheet.contains(shadow.activeElement)) renderSheet(); });
+  });
 
   let palDrag: { a: Asset; x: number; y: number; moved: boolean } | null = null;
-  pal.addEventListener('pointerdown', (e) => {
+  sheet.addEventListener('pointerdown', (e) => {
     const t = (e.target as Element).closest('.pt[data-r]') as HTMLElement | null;
     if (!t) return;
     e.preventDefault();
     palDrag = { a: recent[+t.dataset.r!], x: e.clientX, y: e.clientY, moved: false };
   });
-  pal.addEventListener('click', (e) => {
+  sheet.addEventListener('click', (e) => {
     const b = (e.target as Element).closest('button') as HTMLButtonElement | null;
     if (!b || b.disabled) return;
     const it = act();
     const a = b.dataset.a;
+    if (a !== 'menu') closeMenu();
     if (b.dataset.v && it) { setVersion(it, +b.dataset.v); return; }
     if (a === 'pick') pick('center');
-    if (a === 'back') select(null);
-    if (a === 'close') { if (items.length) { clearAll('remove all'); api.toast('Removed all', { action: 'Undo', onAction: undo }); } open = false; renderPal(); }
-    if (a === 'version' || a === 'align' || a === 'alt' || a === 'note') { togglePop(a, b); return; }
-    if (a === 'rotate' && it) { commit('rotate'); it.rot = (it.rot + 90) % 360; paint(it); changed(); }
-    if (a === 'behind' && it) setBehind(it, !it.behind);
-    if (a === 'dup') duplicate(it);
-    if (a === 'del') removeItem(it);
-    if (a === 'undo') undo();
-    if (a === 'send') openCard();
+    else if (a === 'clear') { clearAll('remove all'); api.toast('Removed all', { action: 'Undo', onAction: undo }); }
+    else if (a === 'close') { open = false; renderPal(); }
+    else if (a === 'done') select(null);
+    else if (a === 'version') togglePop('version', b);
+    else if (a === 'behind' && it) setBehind(it, !it.behind);
+    else if (a === 'animate' && it) api.animatePlaced?.(it.id);
+    else if (a === 'more') { moreOpen = !moreOpen; renderSheet(); }
+    else if (a === 'menu' && it) { if (menu.hidden) openMenuAt(b.getBoundingClientRect(), it); else closeMenu(); renderSheet(); }
   });
 
   function closePop() { popKind = null; pop.hidden = true; }
-  function togglePop(kind: string, btn: HTMLElement) {
+  /** Versions (+) and Align (in ⋯) open a small popover over the panel. */
+  function togglePop(kind: 'version' | 'align', btn: HTMLElement) {
     const it = act();
     if (!it) return;
     if (popKind === kind) { closePop(); renderPal(); return; }
@@ -812,14 +866,11 @@ export function setupPlace(app: OverlayApp) {
       const on = it.anchor ? name(it.anchor) : 'the page';
       pop.innerHTML = `<div class="ph-h">Align on ${esc(on)}</div><div class="agrid">${Object.keys(ALIGN_LABEL).map((c) => `<button data-al="${c}" aria-pressed="${it.align === c}" aria-label="${ALIGN_LABEL[c]}" title="${ALIGN_LABEL[c]}"><i class="al-${c}"></i></button>`).join('')}</div><div class="ph-hint">Or drag it: it snaps to the edges and centers of what's around it.</div>`;
     }
-    if (kind === 'alt') pop.innerHTML = `<div class="ph-h">Alt text</div><input id="ah-place-alt" placeholder="What it shows (empty if decorative)" value="${esc(it.alt)}">`;
-    if (kind === 'note') pop.innerHTML = `<div class="ph-h">Note for the agent</div><textarea id="ah-place-note" rows="3" placeholder="e.g. round the corners like the avatar">${esc(it.note)}</textarea>`;
     renderPal();
     pop.hidden = false;
     anchorTo(pop, btn.getBoundingClientRect(), api.insets(), 8);
-    const f = pop.querySelector('input, textarea') as HTMLInputElement | null;
-    if (f) { f.focus(); f.selectionStart = f.value.length; }
   }
+  const popAnchor = () => sheet.querySelector(popKind === 'align' ? '[data-a="menu"]' : '[data-a="version"]') as HTMLElement | null;
   pop.addEventListener('click', (e) => {
     const b = (e.target as Element).closest('button') as HTMLElement | null;
     const it = act();
@@ -827,18 +878,6 @@ export function setupPlace(app: OverlayApp) {
     if (b.dataset.add) { addVersion(it, recent[+b.dataset.add]); closePop(); renderPal(); return; }
     if (b.dataset.a === 'pick') { closePop(); pick('version'); return; }
     if (b.dataset.al) { commit('align'); alignTo(it, b.dataset.al); closePop(); changed(); }
-  });
-  pop.addEventListener('input', (e) => {
-    const it = act();
-    const t = e.target as HTMLInputElement;
-    if (!it) return;
-    if (t.id === 'ah-place-alt') it.alt = t.value;
-    if (t.id === 'ah-place-note') it.note = t.value;
-    persist();
-  });
-  pop.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); closePop(); openCard(); }
-    else if (e.key === 'Enter' && (e.target as HTMLElement).id === 'ah-place-alt') { e.preventDefault(); closePop(); renderPal(); }
   });
 
   function alignTo(it: Item, a: string) {
@@ -857,19 +896,37 @@ export function setupPlace(app: OverlayApp) {
     e.preventDefault();
     e.stopPropagation();
     if (activeId !== it.id) select(it.id);
-    const inLayout = it.mode === 'layout';
-    menu.innerHTML = `<button data-pm="replace" role="menuitem">${icon('swap', 15)}Replace image…</button>`
-      + `<button data-pm="dup" role="menuitem">${icon('dup', 15)}Duplicate<kbd>⌘D</kbd></button><hr>`
-      + (inLayout ? '' : `<button data-pm="front" role="menuitem">${icon('front', 15)}Bring forward<kbd>]</kbd></button><button data-pm="back" role="menuitem">${icon('to-back', 15)}Send backward<kbd>[</kbd></button>`
-        + `<button data-pm="behind" role="menuitem">${icon('behind', 15)}${it.behind ? 'Bring in front of the text' : 'Put behind the text'}</button>`)
-      + `<button data-pm="mode" role="menuitem">${icon(inLayout ? 'over-page' : 'in-layout', 15)}${inLayout ? 'Float it over the page' : 'Put it in the layout'}<kbd>⌘ drag</kbd></button><hr>`
-      + `<button data-pm="rm" role="menuitem" class="danger">${icon('trash', 15)}Remove<kbd>⌫</kbd></button>`;
-    menu.hidden = false;
+    fillMenu(it);
     const ins = api.insets();
     menu.style.left = Math.round(Math.min(e.clientX, window.innerWidth - ins.right - menu.offsetWidth - 8)) + 'px';
     menu.style.top = Math.round(Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 8)) + 'px';
   }
-  function closeMenu() { menu.hidden = true; }
+  /** From ⋯ in the panel: the same menu, above the button. */
+  function openMenuAt(r: DOMRect, it: Item) {
+    fillMenu(it);
+    const ins = api.insets();
+    menu.style.left = Math.round(Math.max(8, Math.min(r.right - menu.offsetWidth, window.innerWidth - ins.right - menu.offsetWidth - 8))) + 'px';
+    menu.style.top = Math.round(Math.max(8, r.top - menu.offsetHeight - 6)) + 'px';
+  }
+  function fillMenu(it: Item) {
+    const inLayout = it.mode === 'layout';
+    const moving = !!api.motionOfPlaced?.(it.id);
+    menu.innerHTML = `<button data-pm="replace" role="menuitem">${icon('swap', 15)}Replace image…</button>`
+      + `<button data-pm="dup" role="menuitem">${icon('dup', 15)}Duplicate<kbd>⌘D</kbd></button>`
+      + `<button data-pm="rot" role="menuitem">${icon('rotate', 15)}Rotate 90°${it.rot ? `<kbd>${it.rot}°</kbd>` : ''}</button>`
+      + (inLayout ? '' : `<button data-pm="align" role="menuitem">${icon('align', 15)}Align…${it.align ? `<kbd>${esc(ALIGN_LABEL[it.align])}</kbd>` : ''}</button>`) + '<hr>'
+      + (inLayout ? '' : `<button data-pm="front" role="menuitem">${icon('front', 15)}Bring forward<kbd>]</kbd></button><button data-pm="back" role="menuitem">${icon('to-back', 15)}Send backward<kbd>[</kbd></button>`
+        + `<button data-pm="behind" role="menuitem">${icon('behind', 15)}${it.behind ? 'Bring in front of the text' : 'Put behind the text'}</button>`)
+      + `<button data-pm="mode" role="menuitem">${icon(inLayout ? 'over-page' : 'in-layout', 15)}${inLayout ? 'Float it over the page' : 'Put it in the layout'}<kbd>⌘ drag</kbd></button><hr>`
+      + (moving ? `<button data-pm="rmmotion" role="menuitem">${icon('motion', 15)}Remove motion</button>` : '')
+      + `<button data-pm="rm" role="menuitem" class="danger">${icon('trash', 15)}Remove<kbd>⌫</kbd></button>`;
+    menu.hidden = false;
+  }
+  function closeMenu() {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    sheet.querySelector('[data-a="menu"]')?.setAttribute('aria-pressed', 'false');
+  }
   frame.addEventListener('contextmenu', (e) => openMenu(e, act()));
   menu.addEventListener('click', (e) => {
     const b = (e.target as Element).closest('button') as HTMLElement | null;
@@ -880,6 +937,9 @@ export function setupPlace(app: OverlayApp) {
     const a = b.dataset.pm;
     if (a === 'replace') pick('replace');
     if (a === 'dup') duplicate(it);
+    if (a === 'rot') { commit('rotate'); it.rot = (it.rot + 90) % 360; paint(it); changed(); }
+    if (a === 'align') { const b = sheet.querySelector('[data-a="menu"]') as HTMLElement | null; if (b) togglePop('align', b); }
+    if (a === 'rmmotion') api.motionRemovePlaced?.(it.id);
     if (a === 'front' || a === 'back') step(it, a === 'back');
     if (a === 'behind') setBehind(it, !it.behind);
     if (a === 'mode') switchMode(it);
@@ -1101,7 +1161,7 @@ export function setupPlace(app: OverlayApp) {
       Object.assign(it.el.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: it.mode === 'layout' ? r.height + 'px' : '', transform: it.rot ? `rotate(${it.rot}deg)` : '' });
       if (it.under) placeUnder(it);
     }
-    if (cardOpen) byDock(card, $('ah-dock'), api.insets());
+    if (!sheet.hidden) byDock(sheet, $('ah-dock'), api.insets());
     const it = act();
     if (!it) { frame.hidden = true; if (!gesture?.ins) tag.hidden = true; return; }
     const r = rectOf(it);
@@ -1113,7 +1173,7 @@ export function setupPlace(app: OverlayApp) {
     tag.hidden = !!gesture;
     tag.style.top = r.top + h + 12 + 'px';
     tag.style.left = Math.max(8, Math.min(r.left, window.innerWidth - api.insets().right - tag.offsetWidth - 12)) + 'px';
-    if (!pop.hidden) { const b = pal.querySelector(`[data-a="${popKind}"]`) as HTMLElement | null; if (b) anchorTo(pop, b.getBoundingClientRect(), api.insets(), 8); }
+    if (!pop.hidden) { const b = popAnchor(); if (b) anchorTo(pop, b.getBoundingClientRect(), api.insets(), 8); }
   });
 
   /** The nearest sibling of a layout image that is the page's own (not another placed image). */
@@ -1164,58 +1224,24 @@ export function setupPlace(app: OverlayApp) {
     return s;
   }
 
-  // ---------- the send card ----------
-  card.innerHTML = `<div class="ctx"><span class="kind" id="ah-place-kind"></span><span class="grow"></span><button class="ah-ibtn close" data-a="close" title="Close (Esc)" aria-label="Close">${icon('x', 14)}</button></div>
-    <textarea id="ah-place-input" rows="1" aria-label="A note for the agent" placeholder="Anything the agent should know? (optional)"></textarea>
-    <ol class="ah-prows" id="ah-place-rows"></ol>
-    <div class="bar"><span class="ah-dest-tag" id="ah-place-dest"></span><span class="grow"></span><button class="ah-ibtn mic" id="ah-place-mic" title="Speak instead of typing" aria-label="Speak instead of typing" aria-pressed="false" hidden>${icon('mic')}</button><button class="send" data-a="send" title="Send (⌘↵)" aria-label="Send">${icon('arrow-up', 16)}</button></div>
-    <div class="hint"><span><kbd>⌘↵</kbd> sends</span></div>`;
-  const cardInput = card.querySelector('#ah-place-input') as HTMLTextAreaElement;
-  const cardRows = card.querySelector('#ah-place-rows') as HTMLElement;
-  let voiceOn = false;
-  function openCard() {
-    if (!items.length) return;
-    closePop();
-    closeMenu();
-    if (!voiceOn && api.attachVoice) { api.attachVoice(cardInput, card.querySelector('#ah-place-mic') as HTMLElement); voiceOn = true; }
-    cardOpen = true;
-    renderCard();
-    cardInput.focus();
+  // ---------- send (features/changes.ts sends them, with what Animate made) ----------
+  function placedNode(id: number): HTMLElement | null {
+    const it = items.find((i) => i.id === id);
+    if (!it) return null;
+    // Whichever copy shows: in the layout, the page's; behind the text, the one in the element; else ours.
+    return (it.mode === 'layout' ? it.node : it.under) || it.el;
   }
-  function closeCard() {
-    cardOpen = false;
-    card.hidden = true;
-    api.stopVoice?.();
-    api.placeToast?.();
-  }
-  function renderCard() {
-    if (!cardOpen) return;
-    if (!items.length) { closeCard(); return; }
-    const videos = items.every((i) => i.versions[i.active].mime.startsWith('video/'));
-    (card.querySelector('#ah-place-kind') as HTMLElement).textContent = `Place ${items.length} ${videos ? 'video' : 'image'}${items.length === 1 ? '' : 's'}`;
-    const d = api.destination();
-    (card.querySelector('#ah-place-dest') as HTMLElement).innerHTML = `<span class="ah-dot${d.kind === 'agent' ? ' ok' : ''}"></span>${esc(d.kind === 'agent' ? prettyAgentName(d.client) : 'Copy prompt')}`;
-    cardRows.innerHTML = items.map((it) => {
+  function placeRows() {
+    return items.map((it) => {
       const a = it.versions[it.active];
       const r = rectOf(it);
       const h = it.mode === 'layout' ? r.height : it.el.offsetHeight || r.height;
+      const m = (api.motionOfPlaced?.(it.id) as Motion | null) || null;
       const thumb = a.mime.startsWith('video/') ? `<span class="thumb">${icon('image', 16)}</span>` : `<span class="thumb" style="background-image:url('${a.url}')"></span>`;
-      return `<li data-id="${it.id}">${thumb}<span class="where"><b>${esc(a.name)} · ${Math.round(r.width)} × ${Math.round(h)}</b><span>${esc(where(it))}</span></span><button class="ah-ibtn" data-rm="${it.id}" aria-label="Remove ${esc(a.name)}" title="Remove">${icon('x', 12)}</button></li>`;
-    }).join('');
-    (card.querySelector('.send') as HTMLButtonElement).disabled = sending;
-    card.hidden = false;
-    byDock(card, $('ah-dock'), api.insets());
-    api.placeToast?.();
+      return { key: `place:${it.id}`, thumb, title: `${a.name} · ${Math.round(r.width)} × ${Math.round(h)}`, sub: where(it) + (m ? ` · ${motionTag(m)}` : '') };
+    });
   }
-  card.addEventListener('click', (e) => {
-    const b = (e.target as Element).closest('button') as HTMLButtonElement | null;
-    if (!b || b.disabled) return;
-    if (b.dataset.rm) { removeItem(items.find((i) => i.id === +b.dataset.rm!) || null); return; }
-    if (b.dataset.a === 'close') closeCard();
-    if (b.dataset.a === 'send') void send();
-  });
-  cardInput.addEventListener('input', () => { cardInput.style.height = 'auto'; cardInput.style.height = Math.min(cardInput.scrollHeight, 200) + 'px'; });
-  cardInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(); } });
+  function placeRemove(id: number) { removeItem(items.find((i) => i.id === id) || null); }
 
   // ---------- send ----------
   /** The mock as it looked: the element under it (with any layout images in it), with the floating ones drawn on top (for Compare). */
@@ -1253,90 +1279,58 @@ export function setupPlace(app: OverlayApp) {
     return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
   }
 
-  async function send() {
-    if (!items.length || sending) return;
-    sending = true;
-    renderPal();
-    renderCard();
-    const dest = api.destination();
+  /** Each image read and its file staged, for the prompt; null: none; false: one couldn't be (it says why). */
+  async function placeBuild() {
     const list = items.slice();
-    try {
-      const prepared: Array<{ it: Item; p: ReturnType<typeof placementOf>; facts: any }> = [];
-      for (const it of list) {
-        const p = placementOf(it);
-        const anchor = p.anchor && p.anchor !== document.body ? p.anchor : document.body;
-        const built = await api.buildFacts(api.stackFor(anchor), 0).catch(() => null);
-        if (!built) { api.toast('Could not read the element under an image'); return; }
-        prepared.push({ it, p, facts: built.facts });
-      }
-      const first = prepared[0];
-      // In the layout, the container is captured, so the built image is in frame.
-      const target = first.it.mode === 'layout' ? first.it.node?.parentElement || null : first.p.anchor;
-      const shot = target ? await mockShot(target, list) : null;
-
-      const placements: Array<{ facts: any; placement: Placement }> = [];
-      const payload: Array<{ assetPath: string; mime: string; width: number; height: number; rotation?: number; on?: string }> = [];
-      for (const { it, p, facts } of prepared) {
-        const a = it.versions[it.active];
-        const res = await fetch(BRIDGE + '/api/place/assets', { method: 'POST', headers: { 'Content-Type': a.mime || 'application/octet-stream' }, body: a.file });
-        const asset = await res.json().catch(() => ({}));
-        if (!res.ok || !asset.path) {
-          api.toast(res.status === 404 ? 'Restart your dev server to use Place' : asset.error || 'Could not stage the file');
-          return;
-        }
-        const { anchor: _a, ...rest } = p;
-        placements.push({ facts, placement: { ...rest, assetPath: asset.path, mime: asset.mime || a.mime, publicDir: asset.publicDir ?? null } });
-        payload.push({ assetPath: asset.path, mime: asset.mime || a.mime, width: p.width, height: p.height, rotation: p.rotation, on: facts.element.selector });
-      }
-      const note = [cardInput.value.trim(), ...list.map((i) => i.note.trim())].filter(Boolean).join('\n');
-      const prompt = formatPlaceRequest(placements, note);
-      const f0 = first.facts;
-      const anchorEl = first.p.anchor && first.p.anchor !== document.body ? first.p.anchor : null;
-      const kind = list.every((i) => i.versions[i.active].mime.startsWith('video/')) ? 'video' : 'image';
-      const display = list.length === 1 ? `Place ${kind} · ${anchorEl ? name(anchorEl) : 'page'}` : `Place ${list.length} ${kind}s`;
-      // The mocks leave once sent, so the built images never show twice; there's nothing left to undo.
-      list.forEach(detach);
-      items = items.filter((i) => !list.includes(i));
-      activeId = null;
-      open = false;
-      hist = [];
-      fut = [];
-      cardInput.value = '';
-      cardInput.style.height = '';
-      closeCard();
-      closePop();
-      changed();
-      const result = await api.dispatchToAgent(
-        prompt,
-        {
-          type: 'place',
-          instruction: note || (list.length === 1 ? `Place ${list[0].versions[list[0].active].name}` : `Place ${list.length} ${kind}s`),
-          component: f0.component?.name || '',
-          file: f0.element.source?.file || f0.component?.file || '',
-          line: f0.element.source?.line ?? f0.component?.startLine,
-          selector: f0.element.selector,
-          hierarchy: f0.hierarchy,
-          label: f0.element.label,
-          display,
-          place: payload,
-          ...(dest.client ? { assignee: dest.client } : {}),
-        },
-        { quiet: true, destination: dest.kind },
-      );
-      if (result.task) {
-        if (shot) api.setTaskShot?.(result.task.id, { before: shot.url, beforeSize: { w: shot.w, h: shot.h }, labels: ['Mock', 'Built'], scope: 'self' });
-        api.trackTask(result.task, anchorEl);
-        const who = dest.client ? prettyAgentName(dest.client) : null;
-        const n = list.length;
-        api.toast(who ? `Sent to ${who} · ${n} ${kind}${n === 1 ? '' : 's'}` : `Queued · no agent connected${result.copied ? ' · also copied' : ''}`, { action: 'View', onAction: () => api.openTaskCard(result.task.id) });
-      } else {
-        api.toast(result.copied ? 'Prompt copied · paste it into any AI tool' : 'Clipboard blocked by the browser');
-      }
-    } finally {
-      sending = false;
-      renderPal();
-      renderCard();
+    if (!list.length) return null;
+    const prepared: Array<{ it: Item; p: ReturnType<typeof placementOf>; facts: any }> = [];
+    for (const it of list) {
+      const p = placementOf(it);
+      const anchor = p.anchor && p.anchor !== document.body ? p.anchor : document.body;
+      const built = await api.buildFacts(api.stackFor(anchor), 0).catch(() => null);
+      if (!built) { api.toast('Could not read the element under an image'); return false; }
+      prepared.push({ it, p, facts: built.facts });
     }
+    const first = prepared[0];
+    // In the layout, the container is captured, so the built image is in frame.
+    const target = first.it.mode === 'layout' ? first.it.node?.parentElement || null : first.p.anchor;
+    const shot = target ? await mockShot(target, list) : null;
+
+    const placements: Array<{ facts: any; placement: Placement }> = [];
+    const payload: Array<Record<string, unknown>> = [];
+    for (const { it, p, facts } of prepared) {
+      const a = it.versions[it.active];
+      const res = await fetch(BRIDGE + '/api/place/assets', { method: 'POST', headers: { 'Content-Type': a.mime || 'application/octet-stream' }, body: a.file });
+      const asset = await res.json().catch(() => ({}));
+      if (!res.ok || !asset.path) {
+        api.toast(res.status === 404 ? 'Restart your dev server to use Place' : asset.error || 'Could not stage the file');
+        return false;
+      }
+      const { anchor: _a, ...rest } = p;
+      const m = (api.motionOfPlaced?.(it.id) as Motion | null) || null;
+      placements.push({ facts, placement: { ...rest, assetPath: asset.path, mime: asset.mime || a.mime, publicDir: asset.publicDir ?? null, ...(m ? { motion: cloneMotion(m) } : {}) } });
+      payload.push({ assetPath: asset.path, mime: asset.mime || a.mime, width: p.width, height: p.height, rotation: p.rotation, on: facts.element.selector, ...(m ? { motion: motionValues(m) } : {}) });
+    }
+    const anchor = first.p.anchor && first.p.anchor !== document.body ? first.p.anchor : null;
+    const kind = list.every((i) => i.versions[i.active].mime.startsWith('video/')) ? 'video' : 'image';
+    return {
+      placements, payload, shot, anchor, kind, list, count: list.length,
+      notes: list.map((i) => i.note.trim()).filter(Boolean),
+      display: list.length === 1 ? `Place ${kind} · ${anchor ? name(anchor) : 'page'}` : `Place ${list.length} ${kind}s`,
+      instruction: list.length === 1 ? `Place ${list[0].versions[list[0].active].name}` : `Place ${list.length} ${kind}s`,
+    };
+  }
+  /** Sent: the mocks leave, so the built images never show twice; there's nothing left to undo. */
+  function placeSent(b: { list: Item[] }) {
+    b.list.forEach(detach);
+    items = items.filter((i) => !b.list.includes(i));
+    activeId = null;
+    open = false;
+    hist = [];
+    fut = [];
+    closePop();
+    closeMenu();
+    changed();
   }
 
   // ---------- kept across a reload ----------
@@ -1430,9 +1424,9 @@ export function setupPlace(app: OverlayApp) {
   // Clicking the page (not an image, the dock or the card) closes the menu and leaves the selected image.
   window.addEventListener('pointerdown', (e) => {
     const path = e.composedPath();
-    if (!menu.hidden && !path.includes(menu)) closeMenu();
+    if (!menu.hidden && !path.includes(menu) && !path.includes(sheet)) closeMenu();
     if (activeId === null) return;
-    if (path.includes(frame) || path.includes(pal) || path.includes(pop) || path.includes(card) || path.includes(menu) || items.some((i) => path.includes(i.el))) return;
+    if (path.includes(frame) || path.includes(sheet) || path.includes(pop) || path.includes(menu) || path.includes($('ah-send-card')) || items.some((i) => path.includes(i.el))) return;
     select(null);
   }, true);
 }

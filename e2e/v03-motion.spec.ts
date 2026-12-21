@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import fs from 'fs';
+import path from 'path';
 import { bridge, openDemo } from './helpers/overlay';
 
 /** Tasks a test sent, removed afterwards so the next test (or browser) starts with no markers or queued tasks. */
@@ -20,6 +22,19 @@ async function dragBy(page: Page, from: { x: number; y: number }, dx: number, dy
   await page.mouse.up();
 }
 
+/** Drop a sample file at a point, the way a file dragged from Finder arrives. */
+async function dropFile(page: Page, at: { x: number; y: number }, file: string, mime: string) {
+  const b64 = fs.readFileSync(path.join(path.resolve('demo/samples'), file)).toString('base64');
+  await page.evaluate(({ b64, name, mime, x, y }) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], name, { type: mime }));
+    const target = document.elementFromPoint(x, y) || document.body;
+    target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: x, clientY: y }));
+    target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: x, clientY: y }));
+  }, { b64, name: file, mime, x: at.x, y: at.y });
+}
+
 test.describe('0.3 Motion', () => {
   test('drag to where it starts, bend the route, presets, several one by one, play, send exact values', async ({ page, request }) => {
     test.setTimeout(60000);
@@ -31,7 +46,7 @@ test.describe('0.3 Motion', () => {
     await page.locator('#ah-d-motion').click();
     await expect(page.locator('#ah-d-motion')).toHaveAttribute('aria-pressed', 'true');
     const sheet = page.locator('#ah-motion-sheet');
-    const pal = page.locator('#ah-d-mpal');
+    const pal = page.locator('#ah-d-changes');
     await expect(sheet).toHaveText(/Click what should move/);
     await expect(pal).toBeHidden();
 
@@ -102,7 +117,7 @@ test.describe('0.3 Motion', () => {
 
     // ⌘↵ opens the card; ⌘↵ in the note sends one task with all four.
     await page.keyboard.press('ControlOrMeta+Enter');
-    const card = page.locator('#ah-motion-card');
+    const card = page.locator('#ah-send-card');
     await expect(card).toBeVisible();
     await expect(card).toContainText('Animate 4 elements');
     await expect(card.locator('.ah-prows li')).toHaveCount(4);
@@ -151,17 +166,93 @@ test.describe('0.3 Motion', () => {
     await expect(sheet.locator('[data-preset="slide"]')).toHaveAttribute('aria-pressed', 'false');
     await page.keyboard.press('Delete');
     await expect(page.locator('#ah-toast')).toContainText('Motion removed from');
-    await expect(page.locator('#ah-d-mpal')).toBeHidden();
+    await expect(page.locator('#ah-d-changes')).toBeHidden();
     await page.keyboard.press('ControlOrMeta+z');
-    await expect(page.locator('#ah-d-mpal [data-a="send"] .c')).toHaveText('1');
+    await expect(page.locator('#ah-d-changes [data-a="send"] .c')).toHaveText('1');
 
     await page.reload();
     await page.waitForSelector('#agent-hover-root');
     const toast = page.locator('#ah-toast');
     await expect(toast).toContainText('1 animation kept from before');
-    await expect(page.locator('#ah-d-motion-count')).toHaveText('1');
+    await expect(page.locator('#ah-d-changes [data-a="send"] .c')).toHaveText('1');
     await toast.getByRole('button', { name: 'Show' }).click();
     await expect(page.locator('#ah-d-motion')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('button.ah-mbadge')).toHaveCount(1);
+  });
+
+  test('a placed image animates from its panel; Place and Animate send together as one task', async ({ page, request }) => {
+    test.setTimeout(60000);
+    const api = bridge(request);
+    await openDemo(page);
+    await api.post('/agent/presence', { client: 'claude-code' });
+    const changes = page.locator('#ah-d-changes');
+
+    // Place: the panel on the dock, then an image dropped on the page.
+    await page.locator('#ah-d-place').click();
+    const placeSheet = page.locator('#ah-place-sheet');
+    await expect(placeSheet).toContainText('Add an image');
+    await dropFile(page, { x: 1000, y: 260 }, 'copperleaf.svg', 'image/svg+xml');
+    await expect(page.locator('.ah-ph')).toHaveCount(1);
+    await expect(placeSheet).toContainText('copperleaf.svg');
+    await expect(changes.locator('[data-a="send"] .c')).toHaveText('1');
+    await expect(changes.locator('[data-a="play"]')).toHaveCount(0);
+
+    // Its Animate switches to Animate with the image chosen, rising in.
+    await placeSheet.getByRole('button', { name: 'Animate' }).click();
+    await expect(page.locator('#ah-d-motion')).toHaveAttribute('aria-pressed', 'true');
+    await expect(placeSheet).toBeHidden();
+    const sheet = page.locator('#ah-motion-sheet');
+    await expect(sheet.locator('.sh .t')).toHaveText('copperleaf.svg');
+    await expect(sheet.locator('[data-preset="rise"]')).toHaveAttribute('aria-pressed', 'true');
+    // Drag it to where it starts.
+    const ib = (await page.locator('.ah-ph').boundingBox())!;
+    await dragBy(page, { x: ib.x + ib.width / 2, y: ib.y + ib.height / 2 }, -160, 60);
+    await expect(page.locator('#ah-layer-motion .ah-mghost')).toHaveCount(1);
+    // The image counts once in Send, with its motion; Play is there now.
+    await expect(changes.locator('[data-a="send"] .c')).toHaveText('1');
+    await expect(changes.locator('[data-a="play"]')).toBeVisible();
+
+    // An element of the page too.
+    const cta = await center(page, '#hero-primary-cta');
+    await page.mouse.click(cta.x, cta.y);
+    await sheet.locator('[data-preset="pop"]').click();
+    await expect(changes.locator('[data-a="send"] .c')).toHaveText('2');
+
+    // Back in Place, the image's panel says how it moves.
+    // (Choosing the button may have scrolled the page to keep it clear of the panel: measure again.)
+    await page.locator('#ah-d-place').click();
+    const ib2 = (await page.locator('.ah-ph').boundingBox())!;
+    await page.mouse.click(ib2.x + ib2.width / 2, ib2.y + ib2.height / 2);
+    await expect(placeSheet).toContainText('Path · In view · Gentle');
+
+    // One card lists both; one task carries both.
+    await changes.locator('[data-a="send"]').click();
+    const card = page.locator('#ah-send-card');
+    await expect(card).toContainText('Place 1 image, animate 1 element');
+    await expect(card.locator('.ah-prows li')).toHaveCount(2);
+    await expect(card.locator('.ah-prows li').first()).toContainText('Path · In view · Gentle');
+    await expect(placeSheet).toBeHidden();
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(card).toBeHidden();
+    await expect(page.locator('.ah-ph')).toHaveCount(0);
+    await expect(changes).toBeHidden();
+    await expect(page.locator('#ah-toast')).toContainText('1 image, 1 animation');
+
+    let task: any = null;
+    await expect.poll(async () => {
+      task = (await api.get('/agent/tasks?limit=20')).tasks.find((t: any) => t.type === 'place' && t.status === 'queued');
+      return !!task;
+    }).toBe(true);
+    created.push(task.id);
+    const prompt: string = task.payload.prompt;
+    expect(prompt).toContain('# Place 1 image and animate 1 element');
+    expect(prompt).toContain('## Place an SVG');
+    expect(prompt).toMatch(/- Motion: animate the image with these exact values/);
+    expect(prompt).toMatch(/ {2}- Starts: \d+px left of and \d+px below its place/);
+    expect(prompt).toContain('## Animate');
+    expect(task.payload.place).toHaveLength(1);
+    expect(task.payload.place[0].motion).toMatchObject({ trigger: 'view', feel: 'gentle', fade: true });
+    expect(task.payload.motion).toHaveLength(1);
+    expect(task.payload.motion[0]).toMatchObject({ preset: 'pop', on: expect.stringContaining('hero-primary-cta') });
   });
 });

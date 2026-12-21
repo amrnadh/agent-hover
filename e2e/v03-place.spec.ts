@@ -42,13 +42,15 @@ test.describe('0.3 Place', () => {
     const api = bridge(request);
     await openDemo(page);
     await api.post('/agent/presence', { client: 'claude-code' });
-    await page.locator('#testimonial-avatar').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    // High in the view, so the image lands clear of the panel on the dock (it would scroll the page up).
+    await page.locator('#testimonial-avatar').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 200));
     await page.waitForTimeout(300);
 
     await page.locator('#ah-d-place').click();
-    const pal = page.locator('#ah-d-pal');
+    const pal = page.locator('#ah-place-sheet');
+    const send = page.locator('#ah-d-changes [data-a=send]');
     await expect(pal).toBeVisible();
-    await expect(pal).toContainText('Add image');
+    await expect(pal).toContainText('Add an image');
 
     // Drop the photo right on the avatar: it lands there, selected, with its frame and a tag saying where it sits.
     const avatar = await center(page, '#testimonial-avatar');
@@ -76,13 +78,15 @@ test.describe('0.3 Place', () => {
     const small = (await item.boundingBox())!;
     expect(small.width).toBeLessThan(ib.width);
 
-    // Align it on the element under it, then rotate.
-    await pal.locator('[data-a=align]').click();
+    // Align it on the element under it, then rotate: both in ⋯.
+    await pal.locator('[data-a=menu]').click();
+    await page.locator('#ah-place-menu [data-pm=align]').click();
     await page.locator('#ah-pal-pop [data-al=mc]').click();
     await expect(page.locator('#ah-place-tag')).toContainText('center');
-    await pal.locator('[data-a=rotate]').click();
+    await pal.locator('[data-a=menu]').click();
+    await page.locator('#ah-place-menu [data-pm=rot]').click();
     await expect(page.locator('#ah-place-tag')).toContainText('rotated 90°');
-    await pal.locator('[data-a=alt]').click();
+    await pal.locator('[data-a=more]').click();
     await page.locator('#ah-place-alt').fill('Priya Nair');
     await page.keyboard.press('Enter');
     await restPointer(page);
@@ -92,14 +96,14 @@ test.describe('0.3 Place', () => {
     // Dropped on the selected image it would be another version of it; anywhere else it's a new one.
     await dropFile(page, { x: 90, y: 120 }, 'copperleaf.svg', 'image/svg+xml');
     await expect(item).toHaveCount(2);
-    await expect(pal).toContainText('2 placed');
+    await expect(send.locator('.c')).toHaveText('2');
     await page.keyboard.press('Delete');
     await expect(item).toHaveCount(1);
-    await expect(pal).toContainText('1 placed');
+    await expect(send.locator('.c')).toHaveText('1');
 
-    // Send opens a card listing each image and where it goes; its own Send sends.
-    await pal.locator('[data-a=send]').click();
-    const sendCard = page.locator('#ah-place-card');
+    // Send (in the dock) opens a card listing each image and where it goes; its own Send sends.
+    await send.click();
+    const sendCard = page.locator('#ah-send-card');
     await expect(sendCard.locator('.ah-prows li')).toHaveCount(1);
     await expect(sendCard.locator('.ah-prows li')).toContainText('priya-nair.png');
     await sendCard.locator('[data-a=send]').click();
@@ -171,10 +175,10 @@ test.describe('0.3 Place', () => {
     const api = bridge(request);
     await openDemo(page);
     await api.post('/agent/presence', { client: 'claude-code' });
-    await page.locator('#customers').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.locator('#customers blockquote').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 140));
     await page.waitForTimeout(300);
     await page.locator('#ah-d-place').click();
-    const pal = page.locator('#ah-d-pal');
+    const send = page.locator('#ah-d-changes [data-a=send]');
     const item = page.locator('.ah-ph');
     const inPage = page.locator('img[data-ah-place]');
     const tag = page.locator('#ah-place-tag');
@@ -244,18 +248,18 @@ test.describe('0.3 Place', () => {
     await page.waitForSelector('#agent-hover-root');
     await expect(page.locator('#ah-toast')).toContainText('1 placed image restored', { timeout: 10000 });
     await expect(inPage).toHaveCount(1);
-    await expect(pal).toContainText('1 placed');
+    await expect(send.locator('.c')).toHaveText('1');
 
     // The send card: each image with where it goes, a note, ⌘↵ sends.
-    await pal.locator('[data-a=send]').click();
-    const card = page.locator('#ah-place-card');
+    await send.click();
+    const card = page.locator('#ah-send-card');
     await expect(card.locator('.ah-prows li')).toHaveCount(1);
     await expect(card.locator('.ah-prows li')).toContainText('In the layout, after');
     // The toast from the reload moves above the card instead of covering it.
     const [toastBox, cardBox] = [(await page.locator('#ah-toast').boundingBox())!, (await card.boundingBox())!];
     expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(cardBox.y + 1);
     await page.screenshot({ path: path.join(shotsDir('v0.3'), '04-place-send.png') });
-    await card.locator('#ah-place-input').fill('Keep it small');
+    await card.locator('#ah-send-input').fill('Keep it small');
     await page.keyboard.press('ControlOrMeta+Enter');
     await expect(card).toBeHidden();
     await expect(inPage).toHaveCount(0);
@@ -275,7 +279,7 @@ test.describe('0.3 Place', () => {
     await expect(item).toHaveCount(0);
   });
 
-  test('behind the text and opacity: the dock, [ and ], number keys, typing and dragging the number, a reload, the prompt', async ({ page, request }) => {
+  test('behind the text and opacity: the panel, [ and ], number keys, typing and dragging the number, a reload, the prompt', async ({ page, request }) => {
     test.setTimeout(60000);
     const api = bridge(request);
     await openDemo(page);
@@ -283,7 +287,7 @@ test.describe('0.3 Place', () => {
     await page.locator('#hero-headline').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(300);
     await page.locator('#ah-d-place').click();
-    const pal = page.locator('#ah-d-pal');
+    const pal = page.locator('#ah-place-sheet');
     const item = page.locator('.ah-ph');
     const copy = page.locator('img[data-ah-place]');
     const tag = page.locator('#ah-place-tag');
@@ -293,13 +297,13 @@ test.describe('0.3 Place', () => {
     await dropFile(page, await center(page, '#hero-headline'), 'copperleaf.svg', 'image/svg+xml');
     await expect(item).toHaveCount(1);
     await expect.poll(() => item.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
-    await expect(behind).toHaveAttribute('aria-pressed', 'false');
+    await expect(behind).toHaveAttribute('aria-checked', 'false');
     await expect(field).toHaveValue('100');
 
     // Behind the text: a copy goes into the element it sits on, under its content (z-index -1 in its own stack);
     // ours stays as the hit box, hidden. The tag says so.
     await behind.click();
-    await expect(behind).toHaveAttribute('aria-pressed', 'true');
+    await expect(behind).toHaveAttribute('aria-checked', 'true');
     await expect(copy).toHaveCount(1);
     const host = await copy.evaluate((im) => {
       const p = im.parentElement!;
@@ -330,6 +334,7 @@ test.describe('0.3 Place', () => {
     await expect(field).toHaveValue('75');
     await expect.poll(() => copy.evaluate((im) => getComputedStyle(im).opacity)).toBe('0.75');
     // Drag the icon: right is more, left is less.
+    await expect(pal.locator('.ah-opf .knob')).toBeVisible();
     const grip = (await pal.locator('.ah-opf .knob').boundingBox())!;
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
     await page.mouse.down();
@@ -345,7 +350,7 @@ test.describe('0.3 Place', () => {
     expect(anchorId).toBeTruthy();
     await page.keyboard.press(']');
     await expect(copy).toHaveCount(0);
-    await expect(behind).toHaveAttribute('aria-pressed', 'false');
+    await expect(behind).toHaveAttribute('aria-checked', 'false');
     expect(await page.locator('[data-test-anchor]').evaluate((p) => (p as HTMLElement).style.isolation)).toBe('');
     await page.keyboard.press('[');
     await expect(copy).toHaveCount(1);
@@ -361,8 +366,8 @@ test.describe('0.3 Place', () => {
     await expect.poll(() => copy.evaluate((im) => getComputedStyle(im).opacity)).toBe('0.75');
 
     // The send card and the prompt say both.
-    await pal.locator('[data-a=send]').click();
-    const card = page.locator('#ah-place-card');
+    await page.locator('#ah-d-changes [data-a=send]').click();
+    const card = page.locator('#ah-send-card');
     await expect(card.locator('.ah-prows li')).toContainText('behind its text, 75% opacity');
     await page.keyboard.press('ControlOrMeta+Enter');
     await expect(card).toBeHidden();
@@ -377,7 +382,7 @@ test.describe('0.3 Place', () => {
     expect(task.payload.prompt).toContain('- Opacity: 75%.');
   });
 
-  test('a file that is not an image or video is refused; Esc leaves the image, then closes the palette', async ({ page }) => {
+  test('a file that is not an image or video is refused; Esc leaves the image, then closes the panel', async ({ page }) => {
     await openDemo(page);
     await page.locator('#ah-d-place').click();
     await page.evaluate(() => {
@@ -397,6 +402,6 @@ test.describe('0.3 Place', () => {
     await page.locator('#ah-place-frame .del').click();
     await expect(page.locator('.ah-ph')).toHaveCount(0);
     await page.keyboard.press('Escape');
-    await expect(page.locator('#ah-d-pal')).toBeHidden();
+    await expect(page.locator('#ah-place-sheet')).toBeHidden();
   });
 });
