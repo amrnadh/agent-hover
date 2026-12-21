@@ -192,6 +192,22 @@ async function parseBridgeResponse(response: Response): Promise<string> {
  * @param payload - JSON-serializable body data
  * @returns Parsed response string
  */
+/**
+ * What the agent reads after complete_agent_task: a line, not the whole task and prompt back (it already has them).
+ * An error from the bridge is passed through as it is.
+ */
+export function completionReply(result: string, id: string, status: string): string {
+  let task: any;
+  try { task = JSON.parse(result)?.task; } catch { return result; }
+  if (!task || typeof task !== "object") return result;
+  const files: string[] = task.result?.filesChanged || [];
+  const state = task.status || status;
+  const lines = [`Task ${task.id || id} marked ${state}.${files.length ? ` Files: ${files.join(", ")}.` : ""}`];
+  if (state === "done") lines.push("The developer reviews it in the browser (Keep or Undo).");
+  lines.push("Call wait_for_agent_task to take the next task.");
+  return lines.join(" ");
+}
+
 async function postToBridge(endpoint: string, payload: unknown): Promise<string> {
   const conn = resolveBridgeConnection();
   const headers: Record<string, string> = {
@@ -854,7 +870,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
           error,
         });
         return {
-          content: [{ type: "text" as const, text: result }],
+          content: [{ type: "text" as const, text: completionReply(result, id, status) }],
         };
       }
 

@@ -23,6 +23,8 @@ export interface ElementFacts {
   styles?: Record<string, string>;
   /** Where the element's JSX is, exactly (React 19 creation stack, mapped by the bridge). */
   source?: { file: string; line: number };
+  /** Project components drawn inside it (<Squiggle /> under a heading's span), with their files. */
+  inside?: Array<{ name: string; file: string }>;
 }
 
 export interface ComponentFacts {
@@ -167,6 +169,7 @@ export function formatElementSections(f: PromptFacts, h = 2): string {
   } else {
     where.push('- Source file: not found automatically. Search the codebase for the text or classes below.');
   }
+  if (el.inside?.length) where.push(`- Inside it: ${el.inside.map((i) => `${code(`<${i.name} />`)} in ${code(i.file)}`).join(', ')}`);
   if (f.hierarchy.length) where.push(`- Component path: ${f.hierarchy.join(' › ')}`);
   if (f.page) where.push(`- Page: ${code(f.page.path)}${f.page.viewport ? ` at ${f.page.viewport.width}×${f.page.viewport.height}` : ''}`);
   out.push(`${H} Where\n${where.join('\n')}`);

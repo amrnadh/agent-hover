@@ -66,6 +66,30 @@ export function renderStackOf(component) {
   return '';
 }
 
+/**
+ * The components drawn inside an element (<Squiggle /> under a heading's span), nearest first, without going into
+ * them. Library wrappers and providers are skipped; their children count instead.
+ */
+export function childComponentsOf(fiber, isWrapper, limit = 4) {
+  const out = [];
+  if (!fiber) return out;
+  const names = new Set();
+  const queue = [fiber.child];
+  for (let n = 0; queue.length && n < 300 && out.length < limit; n++) {
+    const f = queue.shift();
+    if (!f) continue;
+    if (f.sibling) queue.push(f.sibling);
+    const type = typeof f.type === 'function' ? f.type : f.type && typeof f.type === 'object' ? (f.type.render || f.type.type) : null;
+    const name = typeof type === 'function' ? (f.type.displayName || type.displayName || type.name) : null;
+    if (name && !name.startsWith('_') && !isWrapper(name)) {
+      if (!names.has(name)) { names.add(name); out.push({ name, fiber: f }); }
+      continue;
+    }
+    if (f.child) queue.push(f.child);
+  }
+  return out;
+}
+
 export function buildHierarchyStack(el) {
   if (!el) return [];
   const stack = [];

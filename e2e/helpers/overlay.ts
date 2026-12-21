@@ -12,6 +12,13 @@ export function bridge(request: APIRequestContext) {
   return {
     get: (p: string) => request.get(base + p, { headers }).then((r) => r.json()),
     post: (p: string, data: unknown) => request.post(base + p, { headers, data }).then((r) => r.json()),
+    /** Cancel tasks still waiting for an agent, so a test that needs “the next task” gets its own. */
+    async cancelWaiting() {
+      const { tasks } = await request.get(base + '/agent/tasks?limit=100', { headers }).then((r) => r.json());
+      for (const t of tasks || []) {
+        if (t.status === 'queued' || t.status === 'delivered') await request.post(`${base}/agent/tasks/${t.id}/cancel`, { headers, data: {} });
+      }
+    },
     /** Hand out queued tasks until `id` comes up (other specs may leave tasks queued). */
     async takeTask(id: string) {
       for (let i = 0; i < 60; i++) {

@@ -446,12 +446,33 @@ figure.inl.ghost { opacity: 0.35; }
 .mpath .rest { fill: var(--sel); stroke: var(--halo); stroke-width: 2; }
 .ov .mbadge { position: absolute; width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; background: var(--ui-ink); color: var(--ui-on-ink); box-shadow: 0 0 0 2px var(--halo), 0 2px 6px rgba(0, 0, 0, 0.2); cursor: pointer; }
 .spec .mpop { position: relative; }
+/* ---------- Refined Motion and Place (proposal) ---------- */
+.pal .tgt { display: inline-flex; align-items: center; gap: 6px; font: 500 12.5px var(--font-ui); color: var(--ui-fg); padding: 0 6px; white-space: nowrap; }
+.pal .tgt .i { color: var(--ui-fg-2); }
+.pal .pbtn .n { font-variant-numeric: tabular-nums; opacity: .75; margin-left: 2px; }
+.rmock { position: relative; width: 100%; max-width: 420px; height: 190px; border-radius: 12px; background: var(--ui-bg-2); border: 1px solid var(--ui-line); overflow: hidden; }
+.rmock .t { position: absolute; border-radius: 9px; background: var(--ui-bg); border: 1px solid var(--ui-line); }
+.rmock .t b { position: absolute; left: 10px; top: 10px; width: 46%; height: 7px; border-radius: 4px; background: var(--ui-line-2); }
+.rmock .t i { position: absolute; left: 10px; top: 26px; width: 64%; height: 13px; border-radius: 4px; background: var(--ui-fg-3); opacity: .5; }
+.rmock .on { outline: 1.5px solid var(--sel); outline-offset: 2px; }
+.rmock .nb { position: absolute; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--ui-ink); color: var(--ui-on-ink); font: 600 11px/1 var(--font-ui); box-shadow: 0 0 0 2px var(--ui-bg-2); }
+.rmock .tg { position: absolute; font: 500 11px/1 var(--font-ui); padding: 5px 8px; border-radius: 6px; background: var(--ui-ink); color: var(--ui-on-ink); white-space: nowrap; }
+.rmock .img { position: absolute; border-radius: 8px; background: center / cover no-repeat; }
+.rmock .hd { position: absolute; left: 16px; top: 16px; width: 55%; height: 14px; border-radius: 5px; background: var(--ui-fg-3); opacity: .6; }
+.rmock .ghost { opacity: .35; transform: translateY(10px); }
+.rmock .half { opacity: .7; transform: translateY(4px); }
+.prevpill { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 12px; border-radius: 999px; background: var(--ui-bg); border: 1px solid var(--ui-line-2); box-shadow: 0 6px 20px rgba(0,0,0,.18); font: 500 12px var(--font-ui); color: var(--ui-fg); white-space: nowrap; }
+.prevpill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ui-good, #2f9e62); }
+.prevpill button { height: 24px; border: 0; border-radius: 999px; background: var(--ui-field); color: var(--ui-fg); font: 500 11.5px var(--font-ui); padding: 0 9px; display: inline-flex; align-items: center; gap: 4px; }
+.prevpill kbd { font-size: 11px; color: var(--ui-fg-3); }
+.rnote { font-size: 12.5px; color: var(--ui-fg-2); margin: 8px 0 18px; line-height: 1.5; max-width: 760px; }
+.rnote b { color: var(--ui-fg); }
 .spec .mtag { font: 500 11px/1 var(--font-ui); padding: 5px 8px; border-radius: 6px; background: var(--ui-ink); color: var(--ui-on-ink); }
 </style>
 
 <header class="top"><div class="top-in">
   <b>Agent Hover · prototype</b>
-  <nav><a href="#talk">Talk &amp; point</a><a href="#place">Place</a><a href="#motion">Motion</a><a href="#cards">All cards</a></nav>
+  <nav><a href="#talk">Talk &amp; point</a><a href="#place">Place</a><a href="#motion">Motion</a><a href="#refine">Refined</a><a href="#cards">All cards</a></nav>
   <div class="seg" role="group" aria-label="Theme"><button data-th="light">Light</button><button data-th="dark">Dark</button><button data-th="system" aria-pressed="true">System</button></div>
 </div></header>
 
@@ -553,6 +574,26 @@ figure.inl.ghost { opacity: 0.35; }
   </div></div>
   <h3>Motion states</h3>
   <div class="gal" id="motionStates"></div>
+</section>
+
+<!-- ================= REFINED MOTION AND PLACE (proposal) ================= -->
+<section id="refine">
+  <h2><span class="new">Proposal</span>Motion and Place, refined</h2>
+  <div class="cols">
+    <p class="lede">See it before you send it, animate several things at once (placed images too), and keep only the controls you need every time. Everything else moves to a key or the <b>⋯</b> menu.</p>
+    <ol class="notes">
+      <li><b>Preview</b> (<kbd>R</kbd>) in both Motion and Place. Agent Hover's marks go away (paths, tags, badges, boxes) and the page plays as it will once built: placed images sit where they'll be, on-load motion plays from the start, in-view motion plays as you scroll to it, hover motion on hover, scroll motion with the scroll. A small pill says you're previewing: <b>Replay</b> or <kbd>Esc</kbd> to stop.</li>
+      <li><b>Several at once.</b> <kbd>Shift</kbd>-click adds elements (or placed images) to what you're animating. One change sets it on all of them; a value that differs reads <b>Mixed</b>. With several, Timing gets <b>Between each</b>, so they play one after another in the order you chose them (numbered on the page).</li>
+      <li><b>Placed images can move.</b> In Motion, click a placed image like any element. In Place, the image's tools have <b>Animate</b>, which opens Motion with that image chosen.</li>
+      <li><b>Fewer controls.</b> Motion: what you chose, how it moves, when, timing, Preview, Send. Place: the image, behind the text, opacity, Animate, <b>⋯</b>, Preview, Send. Undo is <kbd>⌘Z</kbd> (each step still toasts with Redo); Remove is <kbd>Delete</kbd>, the <b>⋯</b> menu, or ✕ in the send card; the count is on Send.</li>
+      <li><b>One Send.</b> Placed images and motion go together in one card and one task, so an image and the way it moves arrive at the agent together.</li>
+    </ol>
+  </div>
+  <h3>States</h3>
+  <div class="gal" id="refineStates"></div>
+  <h3>The selection toolbar covers the line above the element</h3>
+  <p class="rnote">Found in the walkthrough: with “Book a demo” selected, the toolbar hides the last line of the paragraph above, so you can't hover or click it without deselecting first. Two ways out; pick one.</p>
+  <div class="gal" id="toolbarOptions"></div>
 </section>
 
 <!-- ================= CARDS ================= -->
@@ -1989,6 +2030,69 @@ Animate 2 elements. Use the project's animation library if it has one (Motion, G
 - When: ${TRIGGERS.load.say}. Once.
 - Timing: 1200ms, ease-in-out \`${EASES.gentle.css}\`.
 - One way to build it: CSS \`offset-path\` with this path, GSAP's MotionPathPlugin, or keyframes sampled from the path.</pre>`),
+  ].join('');
+})();
+(function refineStates() {
+  const m1 = { effect: 'rise', path: null, trigger: 'view', dur: 600, ease: 'smooth', delay: 0, repeat: 'once' };
+  const wide = (cap, html) => spec(cap, html).replace('<div class="spec">', '<div class="spec" style="grid-column:1/-1;overflow-x:auto">');
+  const dockFor = (kind, inner) => `<div class="demo-dock">${dockHtml(`<div class="pal">${inner}</div>`, true).replace(`data-d="${kind}" aria-pressed="false"`, `data-d="${kind}" aria-pressed="true"`)}</div>`;
+  const dd = (icon, label) => `<button class="pbtn quiet dd">${I(icon, 15)}${label}${I('chev-down', 12)}</button>`;
+  const preview = `<button class="pbtn quiet" title="Preview (R)">${I('play', 13)}Preview</button>`;
+  const send = (n) => `<button class="pbtn main">Send<span class="n">${n}</span></button>`;
+  const back = `<button class="ib" title="Back">${I('chev-left', 15)}</button><span class="sep"></span>`;
+  const motionBar = (target, when, timing, n) => back + `<span class="tgt">${target}</span><span class="sep"></span>` + dd('motion', 'Rise') + dd('bolt', when) + dd('timer', timing) + `<span class="sep"></span>` + preview + send(n);
+  const placeBar = (n) => back + `<span class="vers"><button class="pt sm" style="background-image:url('${IMG.glow}')" title="hero-glow.svg"></button><button class="ib" title="Try another image here">${I('plus', 14)}</button></span><span class="sep"></span>`
+    + `<button class="ib" aria-pressed="true" title="Behind the text of Hero ([ / ])">${I('behind', 16)}</button>`
+    + `<label class="opf" title="Opacity · drag or type · keys 1–9, 0"><span class="grip">${I('opacity', 15)}</span><input value="60" style="width:2ch" aria-label="Opacity, percent">%</label>`
+    + `<button class="pbtn quiet" title="Animate this image (M)">${I('motion', 15)}Animate</button><button class="ib" title="More: align, rotate, duplicate, remove">${I('more', 15)}</button><span class="sep"></span>` + preview + send(n);
+  const tiles = (on, badges) => [[16, 52], [148, 52], [280, 52]].map(([x, y], i) => `<div class="t ${on ? 'on' : ''}" style="left:${x}px;top:${y}px;width:120px;height:62px"><b></b><i></i></div>${badges ? `<span class="nb" style="left:${x + 108}px;top:${y - 9}px">${i + 1}</span>` : ''}`).join('');
+  const timeWithStagger = `<div class="mpop mtime"><div class="r"><span class="lab">Duration</span><label class="opf"><span class="grip">${I('timer', 15)}</span><input value="600" style="width:3ch" aria-label="Duration, ms"><span class="u">ms</span></label></div><div class="r"><span class="lab">Delay</span><label class="opf"><span class="grip">${I('clock', 15)}</span><input value="0" style="width:1ch" aria-label="Delay, ms"><span class="u">ms</span></label></div><div class="r"><span class="lab">Between each</span><label class="opf"><span class="grip">${I('timer', 15)}</span><input value="80" style="width:2ch" aria-label="Between each, ms"><span class="u">ms</span></label></div><div class="r" style="align-items:start"><span class="lab" style="padding-top:8px">Easing</span><div class="eases">${Object.entries(EASES).map(([k, e]) => `<button class="ease" aria-pressed="${k === 'smooth'}">${easeSvg(k)}${e.name}</button>`).join('')}</div></div><div class="r"><span class="lab">Repeat</span><div class="seg">${Object.entries(REPEATS).map(([k, v]) => `<button aria-pressed="${k === 'once'}">${v}</button>`).join('')}</div></div></div>`;
+  const moreMenu = `<div class="menu" style="padding:5px;width:230px"><button>${I('align', 15)}<span>Align on Hero</span><kbd>›</kbd></button><button>${I('rotate', 15)}<span>Rotate 90°</span></button><button>${I('dup', 15)}<span>Duplicate</span><kbd>⌘D</kbd></button><button class="dtext">${I('trash', 15)}<span>Remove</span><kbd>⌫</kbd></button></div>`;
+
+  $('#refineStates').innerHTML = [
+    wide('<b>Motion, one element chosen.</b> What you chose, then how it moves, when it plays, and its timing. <b>Preview</b> and <b>Send</b> (with the count) end the row. Gone from the dock: Play (now Preview), Remove (<kbd>Delete</kbd>), Undo (<kbd>⌘Z</kbd>) and the separate count.',
+      dockFor('motion', motionBar('“Book a demo” button', 'In view', '600 ms', 1))),
+    wide('<span class="new">New</span><b>Several chosen</b> with <kbd>Shift</kbd>-click. One change sets all three. Timing shows the gap between each.',
+      dockFor('motion', motionBar('3 elements', 'In view', '600 ms · 80 ms apart', 3))),
+    spec('<span class="new">New</span><b>On the page.</b> Each chosen element is outlined and numbered in the order it plays; one tag says what all of them do.',
+      `<div class="rmock"><div class="hd"></div>${tiles(true, true)}<span class="tg" style="left:16px;top:130px">3 elements · Rise · In view · 600 ms · 80 ms apart</span></div>`),
+    spec('<span class="new">New</span><b>Timing with several.</b> <b>Between each</b> appears only when more than one is chosen.', timeWithStagger),
+    wide('<b>Place, an image selected.</b> The image (and <b>+</b> to try another), behind the text, opacity, then <span class="new">New</span> <b>Animate</b>, <b>⋯</b>, Preview and Send. Align, Rotate, Duplicate and Remove move into <b>⋯</b> (also on right-click). The <b>Alt</b> and <b>Note</b> buttons go: Alt is a key the first hint teaches, and the note is written in the send card.',
+      dockFor('place', placeBar(2))),
+    spec('<b>⋯ for a placed image.</b> The tools you use now and then, with their keys.', moreMenu),
+    spec('<span class="new">New</span><b>A placed image that moves.</b> It gets the same badge and tag as any animated element. Shift-click it with other elements to animate them together.',
+      `<div class="rmock"><div class="hd"></div><div class="img on" style="left:210px;top:40px;width:170px;height:106px;background-image:url('${IMG.glow}')"></div><span class="nb" style="left:370px;top:31px">${I('motion', 12)}</span><span class="tg" style="left:150px;top:156px">hero-glow.svg · Rise · In view · 600 ms</span></div>`),
+    wide('<span class="new">New</span><b>Preview.</b> The marks go and the page plays as built: here the cards are part-way through rising in as they scroll into view, one after another. The dock becomes one pill. <b>Replay</b> runs on-load motion again; <kbd>Esc</kbd> or <kbd>R</kbd> stops and brings your marks back, exactly as they were.',
+      `<div class="rmock" style="max-width:640px;height:220px"><div class="hd"></div><div class="img" style="left:300px;top:8px;width:200px;height:70px;background-image:url('${IMG.glow}');opacity:.6"></div><div class="t" style="left:16px;top:70px;width:180px;height:70px"><b></b><i></i></div><div class="t half" style="left:216px;top:70px;width:180px;height:70px"><b></b><i></i></div><div class="t ghost" style="left:416px;top:70px;width:180px;height:70px"><b></b><i></i></div><div class="prevpill"><span class="dot"></span>Previewing<button>${I('retry', 12)}Replay</button><kbd>Esc</kbd></div></div>`),
+    spec('<span class="new">New</span><b>One Send.</b> Placed images and motion in one card and one task. An image that moves says both in its row.',
+      writeCard({ ctx: '<span class="kind">Place 1 image · animate 3 elements</span>', rows: true, refs: [
+        { name: 'hero-glow.svg · 300 × 188', where: 'Over Hero, top right · behind its text · 60% · rises in when it scrolls into view', img: IMG.glow },
+        { name: '“Revenue” card', where: '1 of 3 · Rise · In view · 600 ms', img: motionThumb(m1) },
+        { name: '“Outstanding” card', where: '2 of 3 · 80 ms later', img: motionThumb(m1) },
+        { name: '“Paid on time” card', where: '3 of 3 · 160 ms later', img: motionThumb(m1) },
+      ], ph: 'Anything the agent should know? (optional)', hint: '<span><kbd>⌘↵</kbd> sends</span>' })),
+    spec('<span class="new">New</span><b>What the agent reads</b> for a group and for an image that moves.', `<pre class="prompt">## Motion 1. Three cards, one after another
+&lt;StatCard /&gt; ×3 (Dashboard.tsx:18, :19, :20), in this order:
+“Revenue”, “Outstanding”, “Paid on time”.
+- Effect: rise. ${EFFECTS.rise.say}
+- When: ${TRIGGERS.view.say}. Once.
+- Timing: 600ms each, ease-out \`${EASES.smooth.css}\`,
+  <b>each starting 80ms after the one before (stagger).</b>
+
+## Image 1. hero-glow.svg
+On &lt;Hero /&gt; (Hero.tsx:8) …
+- Opacity: 60%. Behind the element's own content …
+<b>- Motion: rise, the first time it scrolls into view, 600ms,
+  ease-out. Animate the image's wrapper, not the Hero.</b></pre>`),
+  ].join('');
+
+  const covered = (pillTop) => `<div class="rmock" style="height:150px"><div class="t" style="left:16px;top:16px;width:388px;height:40px;background:transparent;border-color:transparent"><b style="width:80%"></b><i style="width:60%;top:24px;height:8px;opacity:.35"></i></div><div class="t on" style="left:120px;top:86px;width:130px;height:40px;border-radius:999px"><b style="left:34px;top:16px;width:60px;height:8px"></b></div>${pillTop}</div>`;
+  const pillAbove = `<div class="demo-dock" style="position:absolute;left:100px;top:38px;transform:scale(.7);transform-origin:left top"><div class="dock" style="position:relative;left:auto;bottom:auto;transform:none"><span class="tgt" style="font:500 12px var(--font-ui);padding:0 8px;white-space:nowrap">“Book a demo” button <span style="color:var(--ui-fg-3)">Hero.tsx:54</span></span><button class="pbtn quiet">${I('arrow-up', 13)}Ask</button><button class="ib">${I('comment', 15)}</button><button class="ib">${I('image', 15)}</button><button class="ib">${I('motion', 15)}</button><button class="ib">${I('more', 15)}</button></div></div>`;
+  const nameOnly = `<span class="tg" style="left:120px;top:64px;background:var(--sel);color:var(--sel-on)">button · Hero.tsx:54</span>`;
+  $('#toolbarOptions').innerHTML = [
+    spec('<b>Today.</b> The toolbar floats above the element and covers the line above it.', covered(pillAbove)),
+    spec('<b>A. The toolbar steps aside.</b> Same toolbar, but while you hover the page with something selected it fades to a thin outline and lets clicks through; move onto it and it comes back. Least change, but it\'s a hidden behaviour.', covered(pillAbove.replace('class="dock"', 'class="dock" style="opacity:.28"'))),
+    spec('<b>B. The tools live in the dock</b>, like Place and Motion already do. Only a small name tag stays by the element. Nothing covers the page, and every tool is in one place; the cost is a longer reach to the dock.', `<div style="display:grid;gap:10px;justify-items:start">${covered(nameOnly)}${dockFor('inspect', `<span class="tgt">“Book a demo” button</span><span class="sep"></span><button class="pbtn quiet">${I('arrow-up', 13)}Ask</button><button class="ib" title="Comment (C)">${I('comment', 15)}</button><button class="ib" title="Place (P)">${I('image', 15)}</button><button class="ib" title="Animate (M)">${I('motion', 15)}</button><button class="ib" title="Copy (⌘C)">${I('copy', 15)}</button>`)}</div>`),
   ].join('');
 })();
 })();

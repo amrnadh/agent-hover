@@ -52,3 +52,24 @@ test('an element drawn by a shared UI block points to where the block is used', 
   expect(prompt).toContain('the element is at line 54');
   expect(prompt).toContain('rendered through `<Button>`');
 });
+
+test('the prompt names the components drawn inside the element, with their own files', async ({ page, request }) => {
+  const api = bridge(request);
+  await openDemo(page);
+  await api.post('/agent/presence', { client: 'claude-code' });
+  // “on time” is a span with the <Squiggle /> underline inside it, which lives in ui/Squiggle.tsx.
+  await startInspect(page);
+  await clickHost(page, '#hero-headline span.relative', { fx: 0.3, fy: 0.4 });
+  await page.locator('#ah-pill-ask').click();
+  const instruction = `Make the underline thicker ${Date.now()}`;
+  await page.locator('#ah-comp-input').fill(instruction);
+  await page.keyboard.press('ControlOrMeta+Enter');
+  let prompt = '';
+  await expect.poll(async () => {
+    const t = (await api.get('/agent/tasks?limit=20')).tasks.find((x: any) => x.instruction === instruction);
+    prompt = t?.payload?.prompt || '';
+    return prompt;
+  }).toContain('## Where');
+  expect(prompt).toContain('- Inside it: `<Squiggle />` in `src/components/ui/Squiggle.tsx`');
+  await api.cancelWaiting();
+});

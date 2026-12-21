@@ -29,7 +29,7 @@ interface Comment {
  */
 export function setupComments(app: OverlayApp) {
   const { BRIDGE, fetch, shadow, state, api } = app;
-  Object.assign(api, { loadComments, setComments, addCommentAt, openComment, closeCommentCard, sendComments, commentList, commentElement });
+  Object.assign(api, { loadComments, setComments, addCommentAt, openComment, closeCommentCard, dropEmptyCommentDraft, sendComments, commentList, commentElement });
 
   const layer = shadow.getElementById('ah-layer-pins') as HTMLElement;
   const card = shadow.getElementById('ah-comment-card') as HTMLElement;
@@ -176,6 +176,15 @@ export function setupComments(app: OverlayApp) {
     openId = null;
     card.hidden = true;
     api.requestLayout();
+  }
+
+  /** A new comment with nothing typed yet goes away (switching to another mode, Esc); one with words stays. True when it did. */
+  function dropEmptyCommentDraft(): boolean {
+    if (openId !== 'draft' || !draft || card.hidden) return false;
+    const ta = card.querySelector('textarea') as HTMLTextAreaElement | null;
+    if (ta?.value.trim()) return false;
+    closeCommentCard();
+    return true;
   }
 
   function current(): Comment | null {

@@ -30,4 +30,20 @@ describe('source location mapping', () => {
     expect(await map('http://localhost:5173/src/missing.tsx', 1, 1)).toBeNull();
     expect(await map('not a url', 1, 1)).toBeNull();
   });
+
+  it('after a hot update elsewhere, reads the map Vite kept, or transforms the module again, never the served line', async () => {
+    const encoded = (graph(root) as any);
+    const base = await encoded.getModuleByUrl('/src/components/Features.tsx');
+    const file = base.file;
+    // Soft-invalidated (an imported file changed): transformResult is gone, the map is kept in invalidationState.
+    const soft = { getModuleByUrl: async () => ({ file, transformResult: null, invalidationState: { map: base.transformResult.map } }) };
+    expect(await createLocationMapper({ moduleGraph: soft }, root)('http://localhost:5173/src/components/Features.tsx', 30, 9)).toEqual({ file: 'src/components/Features.tsx', line: 27, column: 9 });
+    // Hard-invalidated: transform it again.
+    const hard = { getModuleByUrl: async () => ({ file, transformResult: null, invalidationState: 'HARD_INVALIDATED' }) };
+    const again = createLocationMapper({ moduleGraph: hard, transformRequest: async () => ({ map: base.transformResult.map }) }, root);
+    expect(await again('http://localhost:5173/src/components/Features.tsx', 30, 9)).toEqual({ file: 'src/components/Features.tsx', line: 27, column: 9 });
+    // Nothing to read: no line rather than the served one.
+    const none = createLocationMapper({ moduleGraph: hard }, root);
+    expect(await none('http://localhost:5173/src/components/Features.tsx', 30, 9)).toBeNull();
+  });
 });

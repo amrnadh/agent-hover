@@ -26,8 +26,9 @@ test.describe('0.2 agent loop over MCP', () => {
     await client?.close();
   });
 
-  test('listen mode picks up a task sent from the page and reports back', async ({ page }) => {
+  test('listen mode picks up a task sent from the page and reports back', async ({ page, request }) => {
     test.setTimeout(90000);
+    await bridge(request).cancelWaiting();
     await openDemo(page);
 
     client = new Client({ name: 'claude-code', version: '1.0.0' });
@@ -106,7 +107,8 @@ test.describe('0.2 agent loop over MCP', () => {
     expect(Date.now() - closedAt).toBeLessThan(5000);
     await page.locator('#ah-d-mark').click();
     await page.locator('#ah-d-mark').click();
-    await expect(page.locator('#ah-conn')).not.toContainText('Cursor');
+    // The connected agents' names, not the panel's help text (which names Cursor when nothing is connected).
+    await expect(page.locator('#ah-conn .row b', { hasText: 'Cursor' })).toHaveCount(0);
   });
 
   test('a task sent to one agent goes only to that agent', async ({ page }) => {

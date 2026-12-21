@@ -121,7 +121,7 @@ export async function runChecks(root: string, io: DoctorIO): Promise<Check[]> {
     registered.length ? undefined : `${BRAND.cliName} init, or ${BRAND.cliName} mcp <agent> for the config.`);
 
   const rules = MCP_CLIENTS.filter((c) => c.rulesFile).filter((c) => read(path.join(root, c.rulesFile!.file))?.includes(RULES_MARKER));
-  add(rules.length ? 'ok' : 'warn', rules.length ? `Task rules in ${rules.map((c) => c.rulesFile!.file).join(', ')}` : 'No agent rules file mentions Agent Hover tasks',
+  add(rules.length ? 'ok' : 'warn', rules.length ? `Task rules in ${[...new Set(rules.map((c) => c.rulesFile!.file))].join(', ')}` : 'No agent rules file mentions Agent Hover tasks',
     rules.length ? undefined : `${BRAND.cliName} rules prints the snippet (optional; listen mode works without it).`);
 
   const ignore = read(path.join(root, '.gitignore'));

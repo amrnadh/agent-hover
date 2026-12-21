@@ -63,6 +63,13 @@ describe('formatChangeRequest', () => {
     expect(prompt).toContain('around line 12');
   });
 
+  it('names the project components drawn inside the element, with their files', () => {
+    const base = facts();
+    const p = formatChangeRequest({ ...base, element: { ...base.element, inside: [{ name: 'Squiggle', file: 'src/components/ui/Squiggle.tsx' }] } }, 'Thicker underline');
+    expect(p).toContain('- Inside it: `<Squiggle />` in `src/components/ui/Squiggle.tsx`');
+    expect(prompt).not.toContain('Inside it');
+  });
+
   it('describes how it looks now, the component, notes and locks', () => {
     expect(prompt).toContain('137×42px');
     expect(prompt).toContain('color #0b0e13 on #ffffff');

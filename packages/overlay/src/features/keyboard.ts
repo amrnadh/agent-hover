@@ -54,6 +54,8 @@ export function setupKeyboard(app: OverlayApp) {
         (active as HTMLElement).blur();
         // Escape in the composer closes it straight away (draft is kept).
         if (api.isComposerOpen?.() && shadow.contains(active)) api.closeComposer();
+        // Typing a new comment: Esc closes it when nothing is typed yet (a second Esc closes one with words).
+        else if (shadow.getElementById('ah-comment-card')?.contains(active)) api.dropEmptyCommentDraft?.();
         else if (api.isMotionOpen?.() && shadow.contains(active)) api.motionEscape();
         else if (api.isPlaceOpen?.() && shadow.contains(active)) api.placeEscape();
         else if (api.isTalkOpen?.() && shadow.contains(active)) api.closeTalk();

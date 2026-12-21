@@ -7,6 +7,8 @@ export interface ToastOptions {
   action?: string;
   onAction?: () => void;
   ms?: number;
+  /** A how-to hint: it goes as soon as you click or press a key (you've started doing it). */
+  hint?: boolean;
 }
 
 /** Single-line toast above the dock, with an optional action button. */
@@ -42,5 +44,14 @@ export function setupToast(app: OverlayApp) {
     placeToast();
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => { el.hidden = true; }, opts.ms ?? (hasAction ? 5000 : 3000));
+    stopHint?.();
+    if (opts.hint) {
+      const shown = el.innerHTML;
+      // Next tick, so the click or key that showed the hint doesn't take it away.
+      const go = () => { if (el.innerHTML === shown) el.hidden = true; stopHint?.(); };
+      const t = setTimeout(() => { window.addEventListener('pointerdown', go, true); window.addEventListener('keydown', go, true); }, 0);
+      stopHint = () => { clearTimeout(t); window.removeEventListener('pointerdown', go, true); window.removeEventListener('keydown', go, true); stopHint = null; };
+    }
   }
+  let stopHint: (() => void) | null = null;
 }

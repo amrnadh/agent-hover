@@ -1,4 +1,5 @@
-import { buildHierarchyStack } from '../lib/fiber.js';
+import { buildHierarchyStack, childComponentsOf, renderStackOf } from '../lib/fiber.js';
+import { isWrapperName } from '../lib/labels.js';
 import { formatColorToHex } from '../lib/computed-styles.js';
 import { buildCSSSelector } from '../lib/ui.js';
 import { previewValue } from '../lib/value-preview.js';
@@ -113,6 +114,32 @@ export function setupPrompt(app: OverlayApp) {
     return found;
   }
 
+  /** The file a component is defined in, by its name (Squiggle → ui/Squiggle.tsx). Never the parent that uses it. */
+  const defined = new Map<string, Promise<{ file: string } | null>>();
+  function definedIn(name: string): Promise<{ file: string } | null> {
+    if (!defined.has(name)) {
+      defined.set(name, fetch(BRIDGE + '/api/resolve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ componentName: name, ancestors: [] }) })
+        .then((r: Response) => (r.ok ? r.json() : null))
+        .then((d: any) => (d?.resolved && !d.resolvedAs && typeof d.file === 'string' ? { file: d.file } : null))
+        .catch(() => null));
+    }
+    return defined.get(name)!;
+  }
+
+  /** Project components drawn inside a selected element, with their own files (not where they are used). */
+  async function insideOf(fiber: any): Promise<Array<{ name: string; file: string }>> {
+    const out: Array<{ name: string; file: string }> = [];
+    for (const { name, fiber: f } of childComponentsOf(fiber, isWrapperName)) {
+      // Where it is defined, found by name first: Safari leaves a component's own frame out of React 19's creation
+      // stack when its render returns the JSX directly, so the stack can point at the file that uses it instead.
+      const byName = await definedIn(name);
+      const ref = byName || (await api.exactSource?.(renderStackOf(f)));
+      const file = ref?.file;
+      if (file && !/node_modules/.test(file)) out.push({ name, file });
+    }
+    return out;
+  }
+
   /** Everything an agent needs to find and change `stack[index]`. */
   async function buildFacts(stack: any[], index: number): Promise<{ facts: PromptFacts; tokens?: number } | null> {
     const item = stack[index];
@@ -121,6 +148,10 @@ export function setupPrompt(app: OverlayApp) {
     // React 19: the exact line of this element's JSX. The component around that line is the one that wrote it.
     const exact = await api.exactElementSource?.(item);
     if (exact) element.source = { file: exact.file, line: exact.line };
+    if (item.isDomElement) {
+      const inside = await insideOf(item.fiber);
+      if (inside.length) element.inside = inside;
+    }
     const src = exact ? { file: exact.file, line: exact.line, component: '' } : await api.sourceFor(stack, index);
     let component: ComponentFacts | undefined;
     let tokens: number | undefined;

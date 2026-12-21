@@ -152,11 +152,15 @@ export function setupSelector(app: OverlayApp) {
   // ---------- modes ----------
   function setMode(mode: Mode) {
     state.mode = state.mode === mode ? null : mode;
+    // Leaving Comment for another mode: an empty new comment would sit over the page with nothing in it.
+    if (state.mode !== 'comment') api.dropEmptyCommentDraft?.();
+    // …and Comment wants the page's clicks that Place would take.
+    else api.placeLeaveForComment?.();
     state.captureLayer?.setActive(!!state.mode);
     if (!state.mode) hideHover();
     renderCursor();
     api.renderDock?.();
-    if (state.mode === 'comment') api.toast?.('Click anywhere on the page to leave a comment');
+    if (state.mode === 'comment') api.toast?.('Click anywhere on the page to leave a comment', { hint: true });
     if (state.mode === 'inspect') api.onInspectStart?.();
     api.motionModeChanged?.();
   }

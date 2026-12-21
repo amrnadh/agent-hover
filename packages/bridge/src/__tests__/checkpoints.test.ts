@@ -71,6 +71,22 @@ describe('CheckpointStore (Undo, P3-01)', () => {
     expect((await store.get('task_1'))?.undoneAt).toBeTruthy();
   });
 
+  it('counts a file as listed when the agent gives its path from the repository root, and shows it as the project path', async () => {
+    const store = new CheckpointStore(project);
+    await store.create('task_1');
+    write(repo, 'app/src/Card.tsx', 'export const Card = () => <p>agent</p>;\n');
+    write(repo, 'app/src/Hero.tsx', 'export const Hero = () => <h1>agent</h1>;\n');
+    // One path from the repository root, one absolute.
+    const changes = await store.changes('task_1', ['app/src/Card.tsx', path.join(project, 'src/Hero.tsx')]);
+    const byPath = Object.fromEntries(changes.files.map((f) => [f.path, f]));
+    expect(byPath['app/src/Card.tsx']).toMatchObject({ reported: true });
+    expect(byPath['app/src/Hero.tsx']).toMatchObject({ reported: true });
+    expect(await store.projectPath('app/src/Card.tsx')).toBe('src/Card.tsx');
+    expect(await store.projectPath('src/Card.tsx')).toBe('src/Card.tsx');
+    expect(await store.projectPath(path.join(project, 'src', 'Hero.tsx'))).toBe('src/Hero.tsx');
+    expect(await store.projectPath('app/src/Gone.tsx')).toBe('app/src/Gone.tsx');
+  });
+
   it('can undo selected files only', async () => {
     const store = new CheckpointStore(project);
     await store.create('task_2');
