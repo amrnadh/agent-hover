@@ -728,70 +728,62 @@ pre.ah-src { margin: 0 16px 14px; padding: 10px; border-radius: 8px; background:
 .ah-dest-tag { height: 30px; display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 999px; background: var(--ui-field); color: var(--ui-fg-2); font: 500 12.5px var(--ui-font); white-space: nowrap; }
 .ah-write .hint { display: flex; justify-content: flex-end; gap: 12px; padding: 0 12px 6px; font-size: 11.5px; color: var(--ui-fg-3); }
 
-/* ---------- Motion (docs/design/prototype-0.3-cards.html#motion) ---------- */
+/* ---------- Motion (docs/design/motion-place-simple.html) ---------- */
 #ah-layer-motion { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
-#ah-motion-draw { position: fixed; inset: 0; z-index: 3; pointer-events: auto; cursor: crosshair; touch-action: none; background: transparent; }
 .ah-msel { position: fixed; pointer-events: none; border: 2px solid var(--ui-select); border-radius: 3px; box-shadow: 0 0 0 1px var(--ui-halo); }
 .ah-mlabel { position: fixed; pointer-events: none; background: var(--ui-select); color: var(--ui-select-on); font: 500 11px/1 var(--ui-mono); padding: 4px 6px; border-radius: 4px; white-space: nowrap; }
-.ah-mtag { position: fixed; pointer-events: none; display: inline-flex; align-items: center; gap: 6px; font: 500 11px/1 var(--ui-font); padding: 5px 8px; border-radius: 6px; white-space: nowrap; background: var(--ui-ink); color: var(--ui-on-ink); max-width: 70vw; overflow: hidden; text-overflow: ellipsis; }
-.ah-mbadge { position: fixed; pointer-events: auto; width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; background: var(--ui-ink); color: var(--ui-on-ink); box-shadow: 0 0 0 2px var(--ui-halo), 0 2px 6px rgba(0, 0, 0, 0.2); cursor: pointer; }
+/* Over the chosen element: drag it to where it starts. */
+.ah-mgrab { position: fixed; pointer-events: auto; cursor: grab; touch-action: none; }
+#ah-layer-motion.dragging .ah-mgrab, #ah-layer-motion.dragging .ah-mghost { cursor: grabbing; }
+/* Where it starts: a dashed copy you can drag. */
+.ah-mghost { position: fixed; pointer-events: auto; cursor: move; touch-action: none; border: 1.5px dashed var(--ui-select); border-radius: 4px; background: var(--ui-select-fill); box-sizing: border-box; }
+.ah-mhd { position: fixed; pointer-events: auto; cursor: move; touch-action: none; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--ui-select-on); border: 2px solid var(--ui-select); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); box-sizing: border-box; }
+.ah-mhd:hover { transform: scale(1.2); }
+.ah-mhd.scale { border-radius: 3px; cursor: nwse-resize; }
+.ah-mcue { position: fixed; pointer-events: none; transform: translate(-50%, calc(-100% - 10px)); background: var(--ui-select); color: var(--ui-select-on); font: 500 11.5px/1 var(--ui-font); padding: 6px 10px; border-radius: 999px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+.ah-mbadge { position: fixed; pointer-events: auto; width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; background: var(--ui-ink); color: var(--ui-on-ink); box-shadow: 0 0 0 2px var(--ui-halo), 0 2px 6px rgba(0, 0, 0, 0.2); cursor: pointer; font: 600 11px/1 var(--ui-font); }
+.ah-mbadge.on { pointer-events: none; background: var(--ui-select); color: var(--ui-select-on); }
 .ah-mbadge:hover { transform: scale(1.08); }
-svg.ah-mpath { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: visible; }
-.ah-mpath .halo { stroke: var(--ui-halo); stroke-width: 5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.ah-mpath .ln, .ah-mpath .chev { stroke: var(--ui-select); stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.ah-mpath .pt { fill: var(--ui-select-on); stroke: var(--ui-select); stroke-width: 2; }
-.ah-mpath .rest { fill: var(--ui-select); stroke: var(--ui-halo); stroke-width: 2; }
+svg.ah-mpath { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; overflow: visible; color: var(--ui-select); }
+.ah-mpath .route { stroke: currentColor; stroke-width: 2; stroke-dasharray: 5 4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ah-mpath marker path { fill: currentColor; }
 #ah-d-motion { position: relative; }
-.ah-pal .ah-tbtn.dd { height: 30px; padding: 0 6px 0 10px; border-radius: 8px; gap: 3px; }
-.ah-pal .ah-tbtn.dd .ah-i:first-child { color: var(--ui-fg-2); margin-right: 3px; }
-.ah-pal .ah-tbtn.dd .ah-i:last-child { color: var(--ui-fg-3); }
-.ah-pal .ah-tbtn.dd[aria-expanded="true"] { background: var(--ui-hover); }
+.ah-pal .ah-tbtn.send .c { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--ui-on-ink) 16%, transparent); display: inline-grid; place-items: center; font-size: 11px; font-variant-numeric: tabular-nums; box-sizing: border-box; }
 .ah-pal .ah-ibtn:disabled { opacity: 0.4; cursor: default; }
-#ah-dock.vertical .ah-pal .ah-tbtn.dd { width: 32px; padding: 0; justify-content: center; }
-#ah-dock.vertical .ah-pal .ah-tbtn.dd .ah-i:first-child { margin: 0; }
-#ah-dock.vertical .ah-pal .ah-tbtn.dd .ah-i:last-child { display: none; }
-/* Narrow screens: the dropdowns keep their icons; the tag on the page still says everything. */
-@media (max-width: 1000px) {
-  #ah-d-mpal .ah-tbtn.dd .lbl, #ah-d-mpal .placed { display: none; }
-  #ah-d-mpal .ah-tbtn.dd { padding: 0 4px 0 7px; }
-  #ah-d-mpal .ah-tbtn.dd .ah-i:first-child { margin-right: 0; }
-}
-#ah-motion-pop { position: fixed; z-index: 70; border-radius: 14px; padding: 8px; border-color: var(--ui-line); box-shadow: var(--ui-shadow-soft); font: 13px var(--ui-font); color: var(--ui-fg); animation: ah-rise 0.14s cubic-bezier(0.2, 0, 0, 1); }
-#ah-motion-pop .mh { padding: 2px 6px 8px; font-size: 11.5px; color: var(--ui-fg-3); display: flex; justify-content: space-between; gap: 12px; }
-#ah-motion-pop .fxgrid { display: grid; grid-template-columns: repeat(4, 78px); gap: 4px; }
-#ah-motion-pop .fx { border: 0; background: transparent; border-radius: 10px; padding: 7px 4px 6px; display: grid; justify-items: center; gap: 6px; cursor: pointer; color: var(--ui-fg-2); font: 500 11.5px var(--ui-font); }
-#ah-motion-pop .fx:hover, #ah-motion-pop .ease:hover { background: var(--ui-hover); color: var(--ui-fg); }
-#ah-motion-pop .fx[aria-pressed="true"], #ah-motion-pop .ease[aria-pressed="true"] { background: var(--ui-bg-3); color: var(--ui-fg); box-shadow: inset 0 0 0 1px var(--ui-line-2); }
-#ah-motion-pop .fx .demo { position: relative; width: 48px; height: 34px; border-radius: 7px; background: var(--ui-bg-2); display: grid; place-items: center; overflow: hidden; color: var(--ui-fg-2); }
-#ah-motion-pop .fx .demo i { width: 20px; height: 13px; border-radius: 3px; background: var(--ui-fg-3); display: block; }
-/* Each tile shows where it starts (dashed) and where it ends (solid). */
-#ah-motion-pop .fx .demo[data-fx]::before { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 13px; margin: -6.5px 0 0 -10px; border-radius: 3px; border: 1px dashed var(--ui-fg-3); box-sizing: border-box; }
-#ah-motion-pop .fx .demo[data-fx="fade"]::before, #ah-motion-pop .fx .demo[data-fx="blur"]::before { display: none; }
-#ah-motion-pop .fx .demo[data-fx="fade"] i { opacity: 0.4; }
-#ah-motion-pop .fx .demo[data-fx="rise"]::before { transform: translateY(8px); }
-#ah-motion-pop .fx .demo[data-fx="slide"]::before { transform: translateX(-12px); }
-#ah-motion-pop .fx .demo[data-fx="scale"]::before { transform: scale(1.35); }
-#ah-motion-pop .fx .demo[data-fx="scale"] i { transform: scale(0.75); }
-#ah-motion-pop .fx .demo[data-fx="pop"]::before { transform: scale(0.55); border-style: solid; border-color: var(--ui-bg-2); }
-#ah-motion-pop .fx .demo[data-fx="pop"] i { box-shadow: 0 0 0 3px var(--ui-bg-2), 0 0 0 4px var(--ui-fg-3); }
-#ah-motion-pop .fx .demo[data-fx="blur"] i { filter: blur(2px); }
-#ah-motion-pop.k-when { padding: 5px; display: grid; min-width: 260px; }
-#ah-motion-pop .tr { border: 0; background: transparent; display: flex; align-items: flex-start; gap: 8px; padding: 7px 10px 7px 6px; border-radius: 8px; cursor: pointer; text-align: left; color: var(--ui-fg); font: 13px var(--ui-font); }
-#ah-motion-pop .tr:hover { background: var(--ui-hover); }
-#ah-motion-pop .tr .ck { width: 16px; height: 18px; display: grid; place-items: center; flex: none; }
-#ah-motion-pop .tr .tx { display: grid; gap: 2px; }
-#ah-motion-pop .tr .sub { font-size: 11.5px; color: var(--ui-fg-3); }
-#ah-motion-pop.k-timing { width: 300px; display: grid; gap: 12px; padding: 10px 10px 12px; }
-#ah-motion-pop .r { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 8px; }
-#ah-motion-pop .r.top { align-items: start; }
-#ah-motion-pop .r.top .lab { padding-top: 8px; }
-#ah-motion-pop .lab { font-size: 12px; color: var(--ui-fg-2); }
-#ah-motion-pop .why { font-size: 12px; color: var(--ui-fg-3); line-height: 1.45; }
-#ah-motion-pop .ah-opf { justify-self: start; background: var(--ui-bg-2); padding-right: 10px; }
-#ah-motion-pop .ah-opf .u { margin-left: 3px; color: var(--ui-fg-2); }
-#ah-motion-pop .ah-seg { justify-self: start; }
-#ah-motion-pop .eases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-#ah-motion-pop .ease { border: 0; background: transparent; border-radius: 8px; padding: 6px 2px 5px; display: grid; justify-items: center; gap: 4px; font: 500 11px var(--ui-font); color: var(--ui-fg-2); cursor: pointer; }
-#ah-motion-pop .ease svg { width: 26px; height: 20px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
-#ah-motion-pop .ease svg .ax { stroke: var(--ui-line-2); stroke-width: 1; }
-@media (prefers-reduced-motion: reduce) { #ah-motion-pop { animation: none; } }
+.ah-mplaying { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ui-fg-2); padding: 0 6px; white-space: nowrap; }
+.ah-mplaying i { width: 7px; height: 7px; border-radius: 50%; background: var(--ui-ok); animation: ah-pulse 1.2s ease-in-out infinite; }
+#ah-dock.vertical .ah-mplaying { display: none; }
+
+/* The panel on the dock: what's chosen and how it moves. */
+#ah-motion-sheet { position: fixed; z-index: 60; width: 372px; max-width: calc(100vw - 24px); border-radius: 14px; padding: 6px 8px 10px 12px; box-sizing: border-box; border-color: var(--ui-line); box-shadow: var(--ui-shadow-soft); font: 13px var(--ui-font); color: var(--ui-fg); animation: ah-rise 0.14s cubic-bezier(0.2, 0, 0, 1); }
+#ah-motion-sheet.empty { width: auto; padding: 8px 12px; }
+#ah-motion-sheet .sh { display: flex; align-items: center; gap: 4px; min-height: 30px; }
+#ah-motion-sheet.empty .sh { min-height: 0; gap: 14px; }
+#ah-motion-sheet .sh .t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+#ah-motion-sheet.empty .sh .t { font-weight: 500; color: var(--ui-fg-2); }
+#ah-motion-sheet .sh .k { font-size: 12px; color: var(--ui-fg-3); white-space: nowrap; }
+#ah-motion-sheet .grow { flex: 1; }
+#ah-motion-sheet .ah-ibtn.sm { width: 28px; height: 28px; }
+#ah-motion-sheet .sb { display: grid; gap: 9px; padding: 6px 4px 0 0; }
+#ah-motion-sheet .r { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 8px; }
+#ah-motion-sheet .lab { font-size: 12px; color: var(--ui-fg-2); }
+#ah-motion-sheet .v { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#ah-motion-sheet .mixed, #ah-motion-sheet .lab2 { font-size: 11.5px; color: var(--ui-fg-3); }
+#ah-motion-sheet .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+#ah-motion-sheet .chips button { border: 1px solid var(--ui-line-2); background: transparent; color: var(--ui-fg-2); border-radius: 999px; padding: 3px 10px; font: 500 12px var(--ui-font); cursor: pointer; }
+#ah-motion-sheet .chips button:hover { color: var(--ui-fg); border-color: var(--ui-fg-3); }
+#ah-motion-sheet .chips button[aria-pressed="true"] { background: var(--ui-ink); color: var(--ui-on-ink); border-color: var(--ui-ink); }
+#ah-motion-sheet .ah-seg { flex-wrap: nowrap; }
+#ah-motion-sheet .ah-seg button { padding: 4px 8px; white-space: nowrap; }
+.ah-msw { position: relative; width: 30px; height: 18px; border-radius: 999px; border: 0; padding: 0; background: var(--ui-bg-3); cursor: pointer; flex: none; transition: background 0.15s; }
+.ah-msw::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--ui-fg-2); transition: transform 0.15s, background 0.15s; }
+.ah-msw[aria-checked="true"] { background: var(--ui-ink); }
+.ah-msw[aria-checked="true"]::after { transform: translateX(12px); background: var(--ui-on-ink); }
+#ah-motion-sheet .more { justify-self: start; border: 0; background: transparent; padding: 2px 0; display: inline-flex; align-items: center; gap: 4px; font: 500 12px var(--ui-font); color: var(--ui-fg-3); cursor: pointer; }
+#ah-motion-sheet .more:hover { color: var(--ui-fg); }
+#ah-motion-sheet .more[aria-expanded="true"] .ah-i { transform: rotate(180deg); }
+#ah-motion-sheet .ms { display: inline-flex; align-items: center; gap: 3px; height: 26px; padding: 0 8px; border-radius: 7px; background: var(--ui-bg-2); font-size: 12px; color: var(--ui-fg-3); cursor: text; }
+#ah-motion-sheet .ms input { width: 4ch; border: 0; padding: 0; margin: 0; background: transparent; color: var(--ui-fg); font: 500 12.5px var(--ui-font); font-variant-numeric: tabular-nums; text-align: right; outline: none; }
+#ah-motion-sheet .ms input::placeholder { color: var(--ui-fg-3); }
+#ah-motion-sheet .ms:focus-within { box-shadow: inset 0 0 0 1px var(--ui-line-2); }
+@media (prefers-reduced-motion: reduce) { #ah-motion-sheet, .ah-mplaying i { animation: none; } }

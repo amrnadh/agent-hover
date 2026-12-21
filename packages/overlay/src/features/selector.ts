@@ -20,7 +20,7 @@ export interface SourceRef { file: string; line: number; component: string; }
 export function setupSelector(app: OverlayApp) {
   const { shadow, state, api } = app;
   Object.assign(api, {
-    setMode, renderCursor, nameFor, select, selectElement, selectIndex, deselect, describe, labelFor, selectionRect, rectOf,
+    setMode, renderCursor, nameFor, select, selectElement, selectIndex, deselect, describe, labelFor, selectionRect, rectOf, hideHover,
     sourceFor, ownerOf, projectOwner, isFrozen, onLayout, requestLayout, insets, onSelectionChange, findComponentElement,
   });
 
@@ -195,7 +195,7 @@ export function setupSelector(app: OverlayApp) {
   }
 
   function onHover(el: Element | null, e: MouseEvent) {
-    if (state.mode === 'motion') api.motionHover?.(el);
+    if (state.mode === 'motion') api.motionHover?.(el, e);
     if (!state.mode || !el || el === document.body || el === document.documentElement) { hideHover(); return; }
     if (el !== hoverEl) {
       hoverEl = el;
@@ -270,7 +270,7 @@ export function setupSelector(app: OverlayApp) {
     if (state.mode === 'comment') { api.addCommentAt?.(el, e.clientX, e.clientY); return; }
     const stack = el === hoverEl && hoverStack.length ? hoverStack : buildHierarchyStack(el);
     // Motion: a click chooses what to animate; it doesn't select.
-    if (state.mode === 'motion') { api.motionPick?.(stack, preferredIndex(stack)); return; }
+    if (state.mode === 'motion') { api.motionPick?.(stack, preferredIndex(stack), e.shiftKey); return; }
     // Talk & point: while you talk (or the Talk card is open), a click adds the element as [n].
     if (api.isTalking?.()) { api.talkAdd(stack, preferredIndex(stack)); return; }
     select(stack, preferredIndex(stack));
@@ -395,6 +395,8 @@ export function setupSelector(app: OverlayApp) {
       shadowRoot: shadow,
       onHover: (el, e) => onHover(el, e),
       onSelect: (el, e) => onClick(el, e),
+      // In Animate, ⇧-click adds an element, so Shift doesn't click through to the page.
+      keepKey: () => state.mode === 'motion',
     });
   }
 }

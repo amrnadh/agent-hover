@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MOTION, clampMs, motionTag, offsetWords, pathFromTrail, simplify, smoothPath, timingLabel, whatLabel, type Motion } from '../lib/motion.js';
+import {
+  applyPreset, bendCount, bendThrough, bendsFromTrail, clampMs, clampScale, delayOf, fitBends, isCurved, keyframes, motionPhrase, motionTag, moves, newMotion,
+  offsetWords, readMotion, routeD, routePoints, throughPoints, type Motion,
+} from '../lib/motion.js';
 import { formatMotionRequest, motionLines, type PromptFacts } from '../lib/prompt-format.js';
 
 const facts: PromptFacts = {
@@ -11,110 +14,173 @@ const facts: PromptFacts = {
   page: { path: '/', viewport: { width: 1280, height: 800 } },
   level: 'standard',
 };
+const rise = newMotion('rise');
+const path = (over: Partial<Motion> = {}): Motion => {
+  const m = { ...newMotion(), dx: -300, dy: -100, ...over };
+  return { ...m, bends: over.bends ?? fitBends(m) };
+};
 
-describe('drawn paths', () => {
-  it('simplify keeps corners and drops jitter', () => {
-    const line = Array.from({ length: 20 }, (_, i) => ({ x: i * 10, y: i % 2 ? 1 : 0 }));
-    expect(simplify(line)).toEqual([line[0], line[19]]);
-    const corner = [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 50 }, { x: 100, y: 100 }];
-    expect(simplify(corner)).toEqual([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }]);
+describe('the route', () => {
+  it('longer routes get more bend points', () => {
+    expect(bendCount({ dx: 0, dy: 100 })).toBe(1);
+    expect(bendCount({ dx: 300, dy: 0 })).toBe(2);
+    expect(bendCount({ dx: 400, dy: 300 })).toBe(3);
   });
 
-  it('smoothPath: a line for two points, cubic curves through more, whole px', () => {
-    expect(smoothPath([{ x: 0.4, y: 0 }, { x: 10.6, y: 5 }])).toBe('M0 0 L11 5');
-    const d = smoothPath([{ x: 0, y: 0 }, { x: 50, y: -40 }, { x: 100, y: 0 }]);
-    expect(d.startsWith('M0 0 C')).toBe(true);
-    expect(d.match(/C/g)).toHaveLength(2);
-    expect(d.endsWith(' 100 0')).toBe(true);
+  it('fitBends keeps the shape when the count changes, and is all 0 for a straight line', () => {
+    expect(fitBends({ dx: 500, dy: 0, bends: [] })).toEqual([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }]);
+    // One bend 60px up in the middle → three bends: the middle one stays at 60, the others halfway to the ends.
+    const three = fitBends({ dx: 500, dy: 0, bends: [{ x: 0, y: -60 }] });
+    expect(three.map((b) => Math.round(b.y))).toEqual([-30, -60, -30]);
+    const same = [{ x: 1, y: 2 }];
+    expect(fitBends({ dx: 100, dy: 0, bends: same })).toBe(same);
   });
 
-  it('pathFromTrail: drawn toward the element it arrives; away from it, it travels; its place is 0 0', () => {
-    const c = { x: 500, y: 300 };
-    const toward = pathFromTrail([{ x: 800, y: 120 }, { x: 650, y: 150 }, { x: 560, y: 240 }, { x: 502, y: 298 }], c)!;
-    expect(toward.arrive).toBe(true);
-    expect(toward.d.endsWith(' 0 0')).toBe(true);
-    expect(toward.other).toEqual({ x: 298, y: -178 });
-    const away = pathFromTrail([{ x: 505, y: 305 }, { x: 600, y: 360 }, { x: 700, y: 330 }], c)!;
-    expect(away.arrive).toBe(false);
-    expect(away.d.startsWith('M0 0')).toBe(true);
-    expect(away.other).toEqual({ x: 195, y: 25 });
+  it('the route passes through each bend, start first and its place last', () => {
+    const m = path({ bends: [{ x: 0, y: 40 }, { x: 0, y: 0 }] });
+    const P = throughPoints(m);
+    expect(P[0]).toEqual({ x: -300, y: -100 });
+    expect(P[P.length - 1]).toEqual({ x: 0, y: 0 });
+    expect(P[1].x).toBeCloseTo(-200);
+    expect(P[1].y).toBeCloseTo(-100 * (2 / 3) + 40);
+    const pts = routePoints(m);
+    expect(pts.some((p) => Math.abs(p.x - P[1].x) < 0.01 && Math.abs(p.y - P[1].y) < 0.01)).toBe(true);
+    expect(isCurved(m)).toBe(true);
+    expect(isCurved(path())).toBe(false);
   });
 
-  it('pathFromTrail: Shift keeps only the ends; a tiny trail is no path', () => {
-    const p = pathFromTrail([{ x: 0, y: 0 }, { x: 30, y: 40 }, { x: 100, y: 0 }], { x: 0, y: 0 }, true)!;
-    expect(p.d).toBe('M0 0 L100 0');
-    expect(pathFromTrail([{ x: 0, y: 0 }, { x: 5, y: 5 }], { x: 0, y: 0 })).toBeNull();
+  it('bendThrough puts the route through the point you drag to', () => {
+    const m = path();
+    const b = bendThrough(m, 0, { x: -150, y: 20 });
+    const moved = { ...m, bends: [b, ...m.bends.slice(1)] };
+    // Bends are whole px, so it lands within a pixel.
+    expect(throughPoints(moved)[1].x).toBeCloseTo(-150, 0);
+    expect(Math.abs(throughPoints(moved)[1].y - 20)).toBeLessThan(1);
   });
 
-  it('offsetWords', () => {
-    expect(offsetWords({ x: 300, y: -175 })).toBe('300px right of and 175px above');
-    expect(offsetWords({ x: -40, y: 0 })).toBe('40px left of');
-    expect(offsetWords({ x: 0, y: 12 })).toBe('12px below');
+  it('a curved drag makes a curved route; a straight one stays straight', () => {
+    const end = { x: 200, y: 0 };
+    const arc = Array.from({ length: 21 }, (_, i) => ({ x: i * 10, y: -Math.sin((Math.PI * i) / 20) * 50 }));
+    const bends = bendsFromTrail(arc, end);
+    expect(bends).toHaveLength(1);
+    expect(bends[0].y).toBeLessThan(-40);
+    expect(bendsFromTrail([{ x: 50, y: 2 }, { x: 100, y: -3 }, end], end)).toEqual([{ x: 0, y: 0 }]);
+  });
+
+  it('routeD: a line, or curves through the bends, from the start to 0 0', () => {
+    expect(routeD(path())).toBe('M-300 -100 L0 0');
+    const d = routeD(path({ bends: [{ x: 0, y: 40 }, { x: 0, y: 0 }] }));
+    expect(d.startsWith('M-300 -100 C')).toBe(true);
+    expect(d.match(/C/g)).toHaveLength(3);
+    expect(d.endsWith(' 0 0')).toBe(true);
+  });
+
+  it('keyframes: from the start to its place, fading in by 60%, even speed along the route', () => {
+    const k = keyframes(rise);
+    expect(k[0]).toMatchObject({ offset: 0, opacity: 0, transform: 'translate(0.0px, 24.0px) scale(1.000)' });
+    expect(k[k.length - 1]).toMatchObject({ offset: 1, opacity: 1, transform: 'translate(0.0px, 0.0px) scale(1.000)' });
+    expect(k.find((f) => f.offset === 0.6)?.opacity).toBe(1);
+    // A placed image at 60% fades in to 60%, not 100%.
+    expect(keyframes(rise, 0.6).at(-1)?.opacity).toBe(0.6);
+    // Fade off: no opacity at all. On hover there's no fade either.
+    expect(keyframes({ ...rise, fade: false })[0].opacity).toBeUndefined();
+    expect(keyframes({ ...rise, trigger: 'hover' })[0].opacity).toBeUndefined();
+    // Scale only: grows from its start size.
+    const pop = keyframes(newMotion('pop'));
+    expect(pop[0].transform).toContain('scale(0.600)');
+    const curved = keyframes(path({ bends: [{ x: 0, y: 80 }, { x: 0, y: 0 }] }));
+    const offs = curved.map((f) => f.offset as number);
+    expect(offs.every((o, i) => !i || o >= offs[i - 1])).toBe(true);
   });
 });
 
-describe('labels', () => {
+describe('words', () => {
   it('the tag says everything the agent is told, and leaves out what does not apply', () => {
-    expect(motionTag(DEFAULT_MOTION)).toBe('Rise · In view · 600 ms · Smooth');
-    expect(motionTag({ ...DEFAULT_MOTION, effect: 'pop', trigger: 'load', dur: 400, ease: 'bouncy', delay: 150, repeat: 'yoyo' })).toBe('Pop · On load · 400 ms · Bouncy · 150 ms delay · back and forth');
-    // On hover never repeats; with the scroll there is no duration or delay.
-    expect(motionTag({ ...DEFAULT_MOTION, trigger: 'hover', repeat: 'loop' })).toBe('Rise · On hover · 600 ms · Smooth');
-    expect(motionTag({ ...DEFAULT_MOTION, trigger: 'scroll', delay: 200, repeat: 'loop' })).toBe('Rise · With scroll · Smooth');
-    const path: Motion = { ...DEFAULT_MOTION, path: { d: 'M0 0 L10 0', arrive: true, other: { x: 10, y: 0 } } };
-    expect(motionTag(path)).toBe('Arrives along the path · In view · 600 ms · Smooth');
-    expect(whatLabel(path)).toBe('Path');
-    expect(timingLabel({ ...DEFAULT_MOTION, trigger: 'scroll', ease: 'gentle' })).toBe('With scroll · Gentle');
+    expect(motionTag(rise)).toBe('Rise · In view · Gentle');
+    expect(motionTag({ ...rise, trigger: 'load', feel: 'bouncy', dur: 400, delay: 150, repeat: 'yoyo' })).toBe('Rise · Load · Bouncy · 400 ms · +150 ms · back and forth');
+    // Hover never repeats.
+    expect(motionTag({ ...rise, trigger: 'hover', repeat: 'loop' })).toBe('Rise · Hover · Gentle');
+    expect(motionTag(path())).toBe('Path · In view · Gentle');
+    expect(motionTag(path({ bends: [{ x: 0, y: 30 }, { x: 0, y: 0 }] }))).toBe('Curved path · In view · Gentle');
+    // One by one: its place in the order adds to its delay.
+    expect(motionTag({ ...rise, order: 'one', idx: 2 })).toBe('Rise · In view · Gentle · +180 ms');
+    expect(delayOf({ ...rise, order: 'one', idx: 2, delay: 100 })).toBe(280);
   });
 
-  it('clampMs', () => {
+  it('presets are only starting points', () => {
+    const m = applyPreset({ ...newMotion(), trigger: 'load', dx: 90, bends: [{ x: 3, y: 4 }] }, 'slide');
+    expect(m).toMatchObject({ dx: -48, dy: 0, s: 1, preset: 'slide', trigger: 'load', bends: [] });
+    expect(applyPreset(newMotion(), 'pop').feel).toBe('bouncy');
+    expect(moves(newMotion('fade'))).toBe(false);
+  });
+
+  it('phrases', () => {
+    expect(motionPhrase(rise)).toBe('Rises in when it scrolls into view');
+    expect(motionPhrase({ ...path(), trigger: 'load' })).toBe('Comes in along a line when the page opens');
+    expect(motionPhrase({ ...path(), trigger: 'hover' })).toBe('Moves on hover');
+  });
+
+  it('clamps and offsets', () => {
     expect(clampMs(20, true)).toBe(100);
     expect(clampMs(-5, false)).toBe(0);
     expect(clampMs(9000, false)).toBe(5000);
+    expect(clampScale(0.1)).toBe(0.3);
+    expect(clampScale(1.234)).toBe(1.23);
+    expect(offsetWords({ x: 300, y: -175 })).toBe('300px right of and 175px above');
+    expect(offsetWords({ x: -40, y: 0 })).toBe('40px left of');
+  });
+
+  it('readMotion takes saved values and drops old or broken ones', () => {
+    expect(readMotion({ effect: 'rise', path: null, trigger: 'view' })).toBeNull();
+    expect(readMotion(null)).toBeNull();
+    const back = readMotion(JSON.parse(JSON.stringify({ ...rise, trigger: 'scroll', feel: 'odd', dur: 20 })))!;
+    expect(back).toMatchObject({ dy: 24, preset: 'rise', trigger: 'view', feel: 'gentle', dur: 100 });
   });
 });
 
 describe('formatMotionRequest', () => {
-  it('one element: what to do, exact values, reduced motion, then the element', () => {
-    const p = formatMotionRequest([{ facts, motion: DEFAULT_MOTION }], 'Keep it subtle.');
+  it('one element: what to do, where it starts and ends, when and timing, then the element', () => {
+    const p = formatMotionRequest([{ facts, motion: rise }], 'Keep it subtle.');
     expect(p.startsWith('# Animate <h1> “Invoicing that gets you paid on time” in <Hero />')).toBe(true);
     expect(p).toContain('`prefers-reduced-motion: reduce`');
     expect(p).toContain('Keep it subtle.');
-    expect(p).toContain('- Effect: rise. Fades in while moving up into place: opacity from 0 to 1, and from 24px below its place (translateY(24px)) to its place.');
+    expect(p).toContain('- Starts: 24px below its place (translate(0px, 24px)), transparent (opacity 0).');
+    expect(p).toContain('- Ends: at its place, its own size, fully visible. Opacity reaches 1 60% of the way through.');
+    expect(p).toContain('- Route: a straight line.');
     expect(p).toContain('- When: the first time it scrolls into view. Plays once.');
-    expect(p).toContain('- Timing: 600ms, ease-out `cubic-bezier(0.16, 1, 0.3, 1)`.');
+    expect(p).toContain('- Timing: 650ms, ease-in-out `cubic-bezier(0.45, 0, 0.2, 1)`.');
     expect(p).toContain('- Add the motion only.');
     expect(p.indexOf('## What to do')).toBeLessThan(p.indexOf('## The motion'));
   });
 
-  it('a drawn path: the path in px from its place, where the other end is, and how to build it', () => {
-    const lines = motionLines({ ...DEFAULT_MOTION, trigger: 'load', dur: 1200, ease: 'gentle', path: { d: 'M300 -175 C200 -200 50 -100 0 0', arrive: true, other: { x: 300, y: -175 } } }).join('\n');
-    expect(lines).toContain('- Path: arrives along a path drawn on the page and ends at its place. Move the element by these offsets (a translate, in px; at 0 0 it is exactly where it is now): `M300 -175 C200 -200 50 -100 0 0`');
-    expect(lines).toContain('It starts 300px right of and 175px above where it rests.');
+  it('a curved route: the path in px from its place, and how to build it', () => {
+    const lines = motionLines({ ...path({ bends: [{ x: 0, y: 40 }, { x: 0, y: 0 }] }), trigger: 'load', s: 0.8 }).join('\n');
+    expect(lines).toContain('- Starts: 300px left of and 100px above its place (translate(-300px, -100px)), at 80% of its size (scale(0.8)), transparent (opacity 0).');
+    expect(lines).toMatch(/- Route: a curve drawn on the page\. Move the element by these offsets .*`M-300 -100 C.* 0 0`/);
     expect(lines).toContain('`offset-path`');
-    expect(lines).not.toContain('- Effect:');
-    expect(lines).toContain('- Timing: 1200ms, ease-in-out `cubic-bezier(0.65, 0, 0.35, 1)`.');
-    const away = motionLines({ ...DEFAULT_MOTION, path: { d: 'M0 0 L120 40', arrive: false, other: { x: 120, y: 40 } } }).join('\n');
-    expect(away).toContain('travels along a path drawn on the page, starting from its place');
-    expect(away).toContain('It ends 120px right of and 40px below where it rests.');
   });
 
-  it('when, repeat and timing follow the trigger', () => {
-    const loop = motionLines({ ...DEFAULT_MOTION, trigger: 'load', repeat: 'yoyo', delay: 200 }).join('\n');
-    expect(loop).toContain('- When: when the page loads. Plays forward and back, over and over.');
-    expect(loop).toContain(', after a 200ms delay.');
-    const hover = motionLines({ ...DEFAULT_MOTION, trigger: 'hover', repeat: 'loop' }).join('\n');
-    expect(hover).toContain('- When: while the pointer is over it, reversing when the pointer leaves.');
+  it('hover goes out and back; no fade, no repeat', () => {
+    const hover = motionLines({ ...path(), trigger: 'hover', repeat: 'loop' }).join('\n');
+    expect(hover).toContain('- Moves: on hover it goes from its place to 300px left of and 100px above its place (translate(-300px, -100px)), and back when the pointer leaves.');
+    expect(hover).toContain('- When: while the pointer is over it, going back when the pointer leaves.');
     expect(hover).not.toContain('Loops');
-    const scroll = motionLines({ ...DEFAULT_MOTION, trigger: 'scroll', ease: 'linear', delay: 300 }).join('\n');
-    expect(scroll).toContain('- Timing: no duration (the scroll drives it); easing across the scroll: linear.');
-    expect(scroll).not.toContain('delay');
+    expect(hover).not.toContain('opacity');
+  });
+
+  it('repeat, delay and the order', () => {
+    const loop = motionLines({ ...rise, trigger: 'load', repeat: 'yoyo', delay: 200, dur: 900 }).join('\n');
+    expect(loop).toContain('- When: when the page loads. Plays forward and back, over and over.');
+    expect(loop).toContain('- Timing: 900ms, ease-in-out `cubic-bezier(0.45, 0, 0.2, 1)`, after 200ms.');
+    const second = motionLines({ ...rise, order: 'one', idx: 1 }).join('\n');
+    expect(second).toContain('after 90ms (one after another with the others, 90ms apart: this one is number 2).');
   });
 
   it('several elements get numbered sections', () => {
-    const p = formatMotionRequest([{ facts, motion: DEFAULT_MOTION }, { facts: { ...facts, element: { ...facts.element, label: 'span.avatar' } }, motion: { ...DEFAULT_MOTION, effect: 'fade' } }]);
+    const p = formatMotionRequest([{ facts, motion: rise }, { facts: { ...facts, element: { ...facts.element, label: 'span.avatar' } }, motion: newMotion('fade') }]);
     expect(p.startsWith('# Animate 2 elements')).toBe(true);
     expect(p).toContain('## 1. h1');
     expect(p).toContain('## 2. span.avatar');
-    expect(p).toContain('- Effect: fade. Fades in: opacity from 0 to 1.');
+    expect(p).toContain('- Starts: at its place, transparent (opacity 0).');
   });
 });

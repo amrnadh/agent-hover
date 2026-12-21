@@ -6,7 +6,7 @@
  * component facts → notes → constraints → source. Source goes last so the request stays at the top.
  */
 
-import { EASES, EFFECTS, TRIGGERS, canRepeat, hasDuration, offsetWords, type Motion } from './motion.js';
+import { FEELS, FADE_UNTIL, GAP, TRIGGERS, canFade, canRepeat, delayOf, durationOf, isCurved, moves, offsetWords, routeD, type Motion } from './motion.js';
 
 export type DetailLevel = 'minimal' | 'standard' | 'full';
 
@@ -464,25 +464,35 @@ export function formatTalkRequest(text: string, items: Array<{ facts: PromptFact
   return parts.join('\n\n') + '\n';
 }
 
-/** How one element moves, as prompt lines: exact keyframes or the drawn path, when it plays, timing, repeat. */
+/** How one element moves, as prompt lines: where it starts, its route, when it plays, timing, repeat. */
 export function motionLines(m: Motion): string[] {
   const out: string[] = [];
-  if (m.path) {
-    const p = m.path;
-    const loop = !p.other.x && !p.other.y;
-    out.push(`- Path: ${p.arrive ? 'arrives along a path drawn on the page and ends at its place' : 'travels along a path drawn on the page, starting from its place'}. Move the element by these offsets (a translate, in px; at 0 0 it is exactly where it is now): ${code(p.d)}`);
-    out.push(loop ? '  The path starts and ends at its place.' : p.arrive ? `  It starts ${offsetWords(p.other)} where it rests.` : `  It ends ${offsetWords(p.other)} where it rests.`);
-    out.push(`- One way to build it: CSS ${code('offset-path')} with this path, GSAP's MotionPathPlugin, or keyframes sampled along the path. Keep the element upright (don't rotate it along the path).`);
+  const hover = m.trigger === 'hover';
+  const at = { x: Math.round(m.dx), y: Math.round(m.dy) };
+  const size = m.s !== 1 ? `at ${Math.round(m.s * 100)}% of its size (scale(${m.s}))` : '';
+  const fade = m.fade && canFade(m);
+  if (hover) {
+    const to = [moves(m) ? `to ${offsetWords(at)} its place (translate(${at.x}px, ${at.y}px))` : '', m.s !== 1 ? `to ${Math.round(m.s * 100)}% of its size (scale(${m.s}))` : ''].filter(Boolean).join(', ');
+    out.push(`- Moves: on hover it goes from its place ${to || 'nowhere (no change)'}, and back when the pointer leaves.`);
   } else {
-    out.push(`- Effect: ${EFFECTS[m.effect].name.toLowerCase()}. ${EFFECTS[m.effect].say}`);
+    const start = [moves(m) ? `${offsetWords(at)} its place (translate(${at.x}px, ${at.y}px))` : 'at its place', size, fade ? 'transparent (opacity 0)' : ''].filter(Boolean).join(', ');
+    out.push(`- Starts: ${start}.`);
+    out.push(`- Ends: at its place, its own size${fade ? ', fully visible' : ''}.${fade ? ` Opacity reaches 1 ${Math.round(FADE_UNTIL * 100)}% of the way through.` : ''}`);
+  }
+  if (moves(m)) {
+    if (isCurved(m)) {
+      out.push(`- Route: a curve drawn on the page. Move the element by these offsets (a translate, in px; 0 0 is exactly where it is now): ${code(routeD(m))}${hover ? ' (it goes from 0 0 to the start of this path, then back)' : ''}`);
+      out.push(`  One way to build it: CSS ${code('offset-path')} with this path, GSAP's MotionPathPlugin, or keyframes sampled along it. Keep the element upright (don't rotate it along the path).`);
+    } else {
+      out.push('- Route: a straight line.');
+    }
   }
   const repeat = !canRepeat(m) || m.repeat === 'once' ? 'Plays once.' : m.repeat === 'loop' ? 'Loops.' : 'Plays forward and back, over and over.';
   out.push(`- When: ${TRIGGERS[m.trigger].say}.${canRepeat(m) ? ` ${repeat}` : ''}`);
-  const e = EASES[m.ease];
-  const curve = e.css === 'linear' ? 'linear' : `${e.word} ${code(e.css)}`;
-  out.push(hasDuration(m)
-    ? `- Timing: ${m.dur}ms, ${curve}${m.delay ? `, after a ${m.delay}ms delay` : ''}.`
-    : `- Timing: no duration (the scroll drives it); easing across the scroll: ${curve}.`);
+  const f = FEELS[m.feel];
+  const d = delayOf(m);
+  const order = m.order === 'one' ? ` (one after another with the others, ${GAP}ms apart: this one is number ${m.idx + 1})` : '';
+  out.push(`- Timing: ${durationOf(m)}ms, ${f.word} ${code(f.css)}${d ? `, after ${d}ms${order}` : order}.`);
   return out;
 }
 
