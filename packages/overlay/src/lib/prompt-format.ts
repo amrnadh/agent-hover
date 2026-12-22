@@ -6,7 +6,7 @@
  * component facts → notes → constraints → source. Source goes last so the request stays at the top.
  */
 
-import { EASES, EFFECTS, TRIGGERS, canRepeat, hasDuration, offsetWords, type Motion } from './motion.js';
+import { FEELS, FADE_UNTIL, GAP, TRIGGERS, canFade, canRepeat, delayOf, durationOf, isCurved, moves, offsetWords, routeD, type Motion } from './motion.js';
 
 export type DetailLevel = 'minimal' | 'standard' | 'full';
 
@@ -342,6 +342,8 @@ export interface Placement {
   opacity?: number;
   alt?: string;
   video?: { loop: boolean; muted: boolean; autoplay: boolean };
+  /** Animate: how it moves once it's on the page. */
+  motion?: Motion;
 }
 
 const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
@@ -394,6 +396,7 @@ function placementLines(p: Placement): string[] {
   if (p.alt?.trim()) out.push(`- Alt text: “${p.alt.trim()}”.`);
   else if (kind !== 'video') out.push('- No alt text was given: treat it as decorative (alt="") unless it clearly carries meaning.');
   if (kind === 'SVG') out.push('- It is an SVG: check it before inlining (no scripts or external references); an <img> works too.');
+  if (p.motion) out.push(`- Motion: animate the ${kind === 'video' ? 'video' : 'image'} with these exact values (from its spot above):`, ...motionLines(p.motion).map((l) => '  ' + l));
   return out;
 }
 
@@ -414,6 +417,7 @@ export function formatPlaceRequest(items: Array<{ facts: PromptFacts; placement:
     'Use the layout the component already has where the spot lines up with it (a corner, the center, the next spot in a row or column); use positioning inside the element only where it overlaps other content. Keep the rest of the page as it is.',
     `Don't reference ${code('.agent-hover/')} from the code: that folder is temporary and not committed.`,
   ];
+  if (items.some((i) => i.placement.motion)) what.push(`For the motion, use the animation library the project already uses (for example Motion or GSAP); without one, use CSS. With ${code('prefers-reduced-motion: reduce')}, show it in its spot without the movement.`);
   if (note.trim()) what.push('', note.trim());
   const parts = [title, `## What to do\n${what.join('\n')}`];
   items.forEach((it, i) => {
@@ -464,25 +468,35 @@ export function formatTalkRequest(text: string, items: Array<{ facts: PromptFact
   return parts.join('\n\n') + '\n';
 }
 
-/** How one element moves, as prompt lines: exact keyframes or the drawn path, when it plays, timing, repeat. */
+/** How one element moves, as prompt lines: where it starts, its route, when it plays, timing, repeat. */
 export function motionLines(m: Motion): string[] {
   const out: string[] = [];
-  if (m.path) {
-    const p = m.path;
-    const loop = !p.other.x && !p.other.y;
-    out.push(`- Path: ${p.arrive ? 'arrives along a path drawn on the page and ends at its place' : 'travels along a path drawn on the page, starting from its place'}. Move the element by these offsets (a translate, in px; at 0 0 it is exactly where it is now): ${code(p.d)}`);
-    out.push(loop ? '  The path starts and ends at its place.' : p.arrive ? `  It starts ${offsetWords(p.other)} where it rests.` : `  It ends ${offsetWords(p.other)} where it rests.`);
-    out.push(`- One way to build it: CSS ${code('offset-path')} with this path, GSAP's MotionPathPlugin, or keyframes sampled along the path. Keep the element upright (don't rotate it along the path).`);
+  const hover = m.trigger === 'hover';
+  const at = { x: Math.round(m.dx), y: Math.round(m.dy) };
+  const size = m.s !== 1 ? `at ${Math.round(m.s * 100)}% of its size (scale(${m.s}))` : '';
+  const fade = m.fade && canFade(m);
+  if (hover) {
+    const to = [moves(m) ? `to ${offsetWords(at)} its place (translate(${at.x}px, ${at.y}px))` : '', m.s !== 1 ? `to ${Math.round(m.s * 100)}% of its size (scale(${m.s}))` : ''].filter(Boolean).join(', ');
+    out.push(`- Moves: on hover it goes from its place ${to || 'nowhere (no change)'}, and back when the pointer leaves.`);
   } else {
-    out.push(`- Effect: ${EFFECTS[m.effect].name.toLowerCase()}. ${EFFECTS[m.effect].say}`);
+    const start = [moves(m) ? `${offsetWords(at)} its place (translate(${at.x}px, ${at.y}px))` : 'at its place', size, fade ? 'transparent (opacity 0)' : ''].filter(Boolean).join(', ');
+    out.push(`- Starts: ${start}.`);
+    out.push(`- Ends: at its place, its own size${fade ? ', fully visible' : ''}.${fade ? ` Opacity reaches 1 ${Math.round(FADE_UNTIL * 100)}% of the way through.` : ''}`);
+  }
+  if (moves(m)) {
+    if (isCurved(m)) {
+      out.push(`- Route: a curve drawn on the page. Move the element by these offsets (a translate, in px; 0 0 is exactly where it is now): ${code(routeD(m))}${hover ? ' (it goes from 0 0 to the start of this path, then back)' : ''}`);
+      out.push(`  One way to build it: CSS ${code('offset-path')} with this path, GSAP's MotionPathPlugin, or keyframes sampled along it. Keep the element upright (don't rotate it along the path).`);
+    } else {
+      out.push('- Route: a straight line.');
+    }
   }
   const repeat = !canRepeat(m) || m.repeat === 'once' ? 'Plays once.' : m.repeat === 'loop' ? 'Loops.' : 'Plays forward and back, over and over.';
   out.push(`- When: ${TRIGGERS[m.trigger].say}.${canRepeat(m) ? ` ${repeat}` : ''}`);
-  const e = EASES[m.ease];
-  const curve = e.css === 'linear' ? 'linear' : `${e.word} ${code(e.css)}`;
-  out.push(hasDuration(m)
-    ? `- Timing: ${m.dur}ms, ${curve}${m.delay ? `, after a ${m.delay}ms delay` : ''}.`
-    : `- Timing: no duration (the scroll drives it); easing across the scroll: ${curve}.`);
+  const f = FEELS[m.feel];
+  const d = delayOf(m);
+  const order = m.order === 'one' ? ` (one after another with the others, ${GAP}ms apart: this one is number ${m.idx + 1})` : '';
+  out.push(`- Timing: ${durationOf(m)}ms, ${f.word} ${code(f.css)}${d ? `, after ${d}ms${order}` : order}.`);
   return out;
 }
 
@@ -512,4 +526,25 @@ export function formatMotionRequest(items: Array<{ facts: PromptFacts; motion: M
     if (src) parts.push(src);
   }
   return parts.join('\n\n') + '\n';
+}
+
+/** One level deeper: `# A` becomes `## A`, so a whole request can sit under a heading of its own. */
+const demote = (md: string) => md.trimEnd().split('\n').map((l) => (/^#{1,5} /.test(l) ? '#' + l : l)).join('\n');
+
+/**
+ * Place and Animate sent together: one request with both parts, the note once at the top. Either part alone is
+ * its own request, as before.
+ */
+export function formatChangesRequest(
+  placed: Array<{ facts: PromptFacts; placement: Placement }>,
+  moving: Array<{ facts: PromptFacts; motion: Motion }>,
+  note = '',
+): string {
+  if (!moving.length) return formatPlaceRequest(placed, note);
+  if (!placed.length) return formatMotionRequest(moving, note);
+  const imgs = `${placed.length} ${placed.length === 1 ? 'image' : 'images'}`;
+  const els = `${moving.length} ${moving.length === 1 ? 'element' : 'elements'}`;
+  const what = ['There are two parts: place the assets, then animate the elements. Do both.'];
+  if (note.trim()) what.push('', note.trim());
+  return [`# Place ${imgs} and animate ${els}`, `## What to do\n${what.join('\n')}`, demote(formatPlaceRequest(placed)), demote(formatMotionRequest(moving))].join('\n\n') + '\n';
 }

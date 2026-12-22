@@ -211,7 +211,7 @@ Long components send only the ~90 lines around the element by default (Settings 
 | O | Open in your editor |
 | ↑ / ↓ | Select parent / child |
 | Hold ⌘/Ctrl | Show distances |
-| Hold Shift | Click through to the page |
+| Hold Shift | Click through to the page (in Animate, ⇧-click adds an element) |
 | T | Tasks |
 | ⌘/Ctrl + Shift + X | Hide / show the dock |
 | Esc | Close the innermost thing |

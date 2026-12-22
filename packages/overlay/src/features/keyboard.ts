@@ -31,6 +31,7 @@ export function setupKeyboard(app: OverlayApp) {
     for (const id of ['ah-dest-menu', 'ah-scope-menu', 'ah-pill-menu', 'ah-dock-menu', 'ah-conn']) {
       if (visible(id)) { hide(id); return true; }
     }
+    if (api.sendEscape?.()) return true;
     if (api.motionEscape?.()) return true;
     if (api.placeEscape?.()) return true;
     if (api.isTalkOpen?.()) { api.closeTalk(); return true; }
@@ -56,6 +57,9 @@ export function setupKeyboard(app: OverlayApp) {
         if (api.isComposerOpen?.() && shadow.contains(active)) api.closeComposer();
         // Typing a new comment: Esc closes it when nothing is typed yet (a second Esc closes one with words).
         else if (shadow.getElementById('ah-comment-card')?.contains(active)) api.dropEmptyCommentDraft?.();
+        else if (shadow.getElementById('ah-send-card')?.contains(active)) api.closeSend();
+        // A field in a panel on the dock: Esc just leaves the field.
+        else if ((active as Element).closest?.('.ah-sheet')) return;
         else if (api.isMotionOpen?.() && shadow.contains(active)) api.motionEscape();
         else if (api.isPlaceOpen?.() && shadow.contains(active)) api.placeEscape();
         else if (api.isTalkOpen?.() && shadow.contains(active)) api.closeTalk();
@@ -66,7 +70,7 @@ export function setupKeyboard(app: OverlayApp) {
     }
     if (typing || e.defaultPrevented) return;
     // Place, while it's open, takes its own keys first: Alt (gaps), ⌘Z / ⇧⌘Z, ⌘D, ⌘↵, Delete, arrows, [ ].
-    // Motion, while it's on: D draw, R play, Delete, ⌘Z / ⇧⌘Z, ⌘↵.
+    // Motion, while it's on: R play, arrows, Delete, ⌘Z / ⇧⌘Z, ⌘↵ (Send, shared with Place).
     if (api.motionKey?.(e)) return;
     if (api.placeKey?.(e)) return;
 

@@ -20,6 +20,8 @@ export interface CaptureLayerOptions {
   onSelect: (target: Element, event: MouseEvent) => void;
   onDblClick?: (target: Element, event: MouseEvent) => void;
   passthroughKey?: string; // Default: 'Shift'
+  /** True while the key means something else (Animate: ⇧-click adds an element), so it doesn't click through. */
+  keepKey?: () => boolean;
 }
 
 function createSyntheticMouseEvent(type: string, clientX: number, clientY: number): MouseEvent {
@@ -259,7 +261,7 @@ export class CaptureLayer {
   };
 
   private handleKeyDown = (e: KeyboardEvent) => {
-    if (!this.isActive) return;
+    if (!this.isActive || this.options.keepKey?.()) return;
     const targetKey = this.options.passthroughKey || 'Shift';
     if (e.key === targetKey) {
       this.setPassthrough(true);
