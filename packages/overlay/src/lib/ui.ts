@@ -1,4 +1,4 @@
-import { calculatePopoverPosition, type Rect } from './popover-position.js';
+import { calculatePopoverPosition, type Placement, type Rect } from './popover-position.js';
 
 /** Escape text for innerHTML. */
 export function esc(value: unknown): string {
@@ -18,7 +18,7 @@ export interface Insets {
  * Show `node` next to `target` without covering it (below, above, right, left), clear of the docked sidebar
  * and the dock. Uses the shared placement rules in popover-position.ts.
  */
-export function anchorTo(node: HTMLElement, target: Rect, insets: Insets, gap = 8) {
+export function anchorTo(node: HTMLElement, target: Rect, insets: Insets, gap = 8, keepSide = false) {
   node.hidden = false;
   const pos = calculatePopoverPosition(
     target,
@@ -26,6 +26,7 @@ export function anchorTo(node: HTMLElement, target: Rect, insets: Insets, gap = 
     { width: window.innerWidth, height: window.innerHeight, rightInset: insets.right, bottomInset: insets.bottom },
     12,
     gap,
+    keepSide ? (node.dataset.placement as Placement | undefined) : undefined,
   );
   node.style.left = Math.round(pos.left) + 'px';
   node.style.top = Math.round(pos.top) + 'px';

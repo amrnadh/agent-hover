@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Animate icon lab</title>
+<style>
+body { margin: 0; padding: 24px; background: #f4f3ef; font: 13px/1.4 -apple-system, system-ui, sans-serif; color: #1c1c1a; }
+.row { display: flex; gap: 14px; flex-wrap: wrap; }
+.c { width: 150px; display: grid; justify-items: center; gap: 10px; padding: 14px 8px; background: #fff; border-radius: 12px; border: 1px solid #e6e3dc; }
+.big { width: 72px; height: 72px; color: #1c1c1a; }
+.dock { display: flex; gap: 4px; padding: 6px; background: #17171a; border-radius: 12px; }
+.dock span { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: #e9e8e4; }
+.dock span.on { background: #fff; color: #17171a; }
+svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.big svg { stroke-width: 1.8; }
+</style></head><body>
+<div class="row" id="row"></div>
+<script>
+const ICONS = {
+  braid: ['Braid', '<defs><mask id="m-b1"><rect width="24" height="24" fill="#fff"/><circle cx="16.5" cy="12" r="2.4" fill="#000"/></mask><mask id="m-b2"><rect width="24" height="24" fill="#fff"/><circle cx="7.5" cy="12" r="2.4" fill="#000"/></mask></defs><path d="M2.5 6.5c5 0 6 11 9.5 11s4.5-11 9.5-11" mask="url(#m-b1)"/><path d="M2.5 17.5c5 0 6-11 9.5-11s4.5 11 9.5 11" mask="url(#m-b2)"/>'],
+  ribbon: ['Ribbon', '<path d="M3 8.5c3-3.5 6-3.5 9 0s6 3.5 9 0"/><path d="M3 14.5c3-3.5 6-3.5 9 0s6 3.5 9 0"/><path d="M3 8.5v6M21 8.5v6"/>'],
+  ribbonf: ['Ribbon fold', '<path d="M12 8.5c3 3.5 6 3.5 9 0v6c-3 3.5-6 3.5-9 0z" fill="currentColor" fill-opacity=".3" stroke="none"/><path d="M3 8.5c3-3.5 6-3.5 9 0s6 3.5 9 0"/><path d="M3 14.5c3-3.5 6-3.5 9 0s6 3.5 9 0"/><path d="M3 8.5v6M21 8.5v6M12 8.5v6"/>'],
+  loop: ['Loop', '<path d="M2.5 18.5c4.5 0 8-2.6 9.6-6.6 1.4-3.6-.6-6.2-2.7-4.9-2.3 1.4-.6 7.3 4.2 8.2 3.3.6 6.2-1.4 7.9-4.2"/>'],
+  loop2: ['Loop band', '<path d="M2.5 17c4.5 0 7.5-2.2 9-5.6s-.4-5.6-2.3-4.6c-2.2 1.2-.8 6.6 3.8 7.6 3.2.7 6.2-1 8.5-3.6" /><path d="M2.5 20.5c5 0 9.4-3 11.2-7.4" stroke-opacity=".45"/>'],
+  swoosh: ['Swoosh', '<path d="M3 17.5C7 10.5 13 6.5 21 5.5 14.5 8 9.5 12 6.5 18.5z" fill="currentColor" stroke-width="1.2"/><path d="M8.5 20c4-1 8-4 11-8.5" stroke-opacity=".5"/>'],
+};
+document.getElementById('row').innerHTML = Object.entries(ICONS).map(([k, [n, p]]) => `<div class="c"><div class="big"><svg viewBox="0 0 24 24" width="72" height="72">${p}</svg></div><div class="dock"><span><svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 3l6.5 17 2.3-7.2L21 10.5z"/></svg></span><span><svg viewBox="0 0 24 24" width="18" height="18">${p}</svg></span><span class="on"><svg viewBox="0 0 24 24" width="18" height="18">${p}</svg></span></div>${n}</div>`).join('');
+</script></body></html>

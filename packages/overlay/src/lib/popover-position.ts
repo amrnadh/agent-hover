@@ -35,6 +35,8 @@ export function calculatePopoverPosition(
   viewport: Viewport,
   margin = 12,
   gap = 8,
+  /** The side it is on now: kept while it still fits, so a card that grows (a confirmation opening) doesn't jump. */
+  keep?: Placement,
 ): PopoverPosition {
   const right = viewport.width - (viewport.rightInset ?? 0) - margin;
   const bottom = viewport.height - (viewport.bottomInset ?? 0) - margin;
@@ -44,16 +46,20 @@ export function calculatePopoverPosition(
   const alignedTop = clamp(target.top, minTop, bottom - size.height);
 
   const below = target.top + target.height + gap;
-  if (below + size.height <= bottom) return { top: below, left: alignedLeft, placement: 'bottom' };
-
   const above = target.top - gap - size.height;
-  if (above >= minTop) return { top: above, left: alignedLeft, placement: 'top' };
-
   const toRight = target.left + target.width + gap;
-  if (toRight + size.width <= right) return { top: alignedTop, left: toRight, placement: 'right' };
-
   const toLeft = target.left - gap - size.width;
-  if (toLeft >= minLeft) return { top: alignedTop, left: toLeft, placement: 'left' };
+  const sides: Array<[Placement, boolean, PopoverPosition]> = [
+    ['bottom', below + size.height <= bottom, { top: below, left: alignedLeft, placement: 'bottom' }],
+    ['top', above >= minTop, { top: above, left: alignedLeft, placement: 'top' }],
+    ['right', toRight + size.width <= right, { top: alignedTop, left: toRight, placement: 'right' }],
+    ['left', toLeft >= minLeft, { top: alignedTop, left: toLeft, placement: 'left' }],
+  ];
+  const kept = keep && sides.find(([side, fits]) => side === keep && fits);
+  if (kept) return kept[2];
+  // Below, grown past the bottom: stay below, pushed up as far as it must be, rather than jump to the other side.
+  if (keep === 'bottom' && below < bottom) return { top: Math.max(minTop, bottom - size.height), left: alignedLeft, placement: 'bottom' };
+  for (const [, fits, pos] of sides) if (fits) return pos;
 
   return { top: bottom - size.height, left: alignedLeft, placement: 'fallback' };
 }

@@ -114,7 +114,13 @@ try {
   const sessionFile = path.join(app, '.agent-hover', 'session.json');
   for (let i = 0; i < 120 && !existsSync(sessionFile); i++) await new Promise((r) => setTimeout(r, 500));
   check(existsSync(sessionFile), 'the bridge wrote its session file');
-  const res = await fetch(`http://localhost:${devPort}/`);
+  // The bridge starts before the dev server listens (it did on macOS in CI): wait for the page too.
+  let res;
+  for (let i = 0; i < 60 && !res; i++) {
+    res = await fetch(`http://localhost:${devPort}/`).catch(() => null);
+    if (!res) await new Promise((r) => setTimeout(r, 500));
+  }
+  if (!res) res = await fetch(`http://localhost:${devPort}/`);
   const page = await res.text();
   if (!page.includes('__AGENT_HOVER_BOOTSTRAP__')) console.error(`  page (${res.status}): ${page.slice(0, 400)}`);
   check(page.includes('__AGENT_HOVER_BOOTSTRAP__'), 'the page loads the overlay');

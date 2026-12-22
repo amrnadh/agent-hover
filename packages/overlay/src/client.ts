@@ -16,6 +16,8 @@ import { setupVerify } from './ui/verify.js';
 import { setupComments } from './features/comments.js';
 import { setupBatch } from './features/batch.js';
 import { setupPlace } from './features/place.js';
+import { setupMotion } from './features/motion.js';
+import { setupChanges } from './features/changes.js';
 import { setupTalk } from './features/talk.js';
 import { setupPageErrors } from './features/page-errors.js';
 import { setupSidebar } from './ui/sidebar.js';
@@ -54,6 +56,8 @@ export function bootstrapOverlay(config: OverlayConfig) {
   setupComments(app);
   setupBatch(app);
   setupPlace(app);
+  setupMotion(app);
+  setupChanges(app);
   setupTalk(app);
   setupSidebar(app);
   setupInspectPanel(app);

@@ -214,7 +214,7 @@ export interface ScreenshotDiff {
   createdAt: string;            // ISO timestamp
 }
 
-export type TaskType = 'component-context' | 'dom-element' | 'pinned-stack' | 'note' | 'place';
+export type TaskType = 'component-context' | 'dom-element' | 'pinned-stack' | 'note' | 'place' | 'motion';
 export type TaskStatus =
   | 'queued' | 'delivered' | 'in_progress'
   | 'done' | 'failed' | 'cancelled' | 'expired' | 'superseded';
@@ -248,6 +248,34 @@ export interface AgentTaskPayload {
   retryOf?: string;
   /** Place: each staged asset (never its bytes) and where it was put. */
   place?: PlacePayload[];
+  /** Motion: each animated element and its exact values (the prompt says the same in words). */
+  motion?: MotionPayload[];
+}
+
+export interface MotionPayload {
+  /** CSS selector of the animated element. */
+  on: string;
+  /** Where it starts, in px from where it rests (0 0 is its place). */
+  dx: number;
+  dy: number;
+  /** Bends in the route: offsets from their spots on the straight line. */
+  bends: Array<{ x: number; y: number }>;
+  /** The route as an SVG path from the start to 0 0; null when it doesn't move. */
+  path: string | null;
+  /** Size at the start; 1 is its own size. */
+  s: number;
+  fade: boolean;
+  preset: 'fade' | 'rise' | 'slide' | 'scale' | 'pop' | null;
+  trigger: 'load' | 'view' | 'hover';
+  feel: 'gentle' | 'quick' | 'bouncy' | 'slow';
+  /** ms, and the easing it uses. */
+  dur: number;
+  ease: string;
+  /** ms, with its place in the order included. */
+  delay: number;
+  /** Only for load and in view. */
+  repeat: 'once' | 'loop' | 'yoyo';
+  order: 'together' | 'one';
 }
 
 export interface PlacePayload {
@@ -261,6 +289,8 @@ export interface PlacePayload {
   rotation?: number;
   /** CSS selector of the element it sits on. */
   on?: string;
+  /** Animate: how the placed image moves (same values as a motion entry, without `on`). */
+  motion?: Omit<MotionPayload, 'on'>;
 }
 
 export interface AgentTaskResult {

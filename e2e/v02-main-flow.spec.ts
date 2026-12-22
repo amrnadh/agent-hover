@@ -55,6 +55,7 @@ test.describe('0.2 main flow', () => {
 
   test('sending queues a task; the marker follows it through Seen, Working and Done', async ({ page, request }) => {
     const api = bridge(request);
+    await api.cancelWaiting();
     await openDemo(page);
     await api.post('/agent/presence', { client: 'claude-code' });
     await selectHost(page, '#hero-primary-cta');

@@ -412,7 +412,7 @@ export function setupTalk(app: OverlayApp) {
   /** The first time Inspect comes on in a session, say how to talk while pointing. */
   function onInspectStart() {
     try { if (sessionStorage.getItem('agent-hover-space-hint')) return; sessionStorage.setItem('agent-hover-space-hint', '1'); } catch { /* storage blocked: say it anyway */ }
-    api.toast(voiceOn() ? 'Click to select · hold Space to talk while you point' : 'Click to select · hold Space to point at several things and type', { ms: 3200 });
+    api.toast(voiceOn() ? 'Click to select · hold Space to talk while you point' : 'Click to select · hold Space to point at several things and type', { ms: 3200, hint: true });
   }
   api.onLayout(() => { renderMarks(); position(); });
 

@@ -95,12 +95,14 @@ export function setupSettingsPanel(app: OverlayApp) {
           <span>Place: gaps around an image</span><kbd>Hold Alt</kbd>
           <span>Place: undo · redo · duplicate</span><kbd>${mod} Z · ${mod} ⇧ Z · ${mod} D</kbd>
           <span>Place: order · nudge</span><kbd>[ ] · ← → ↑ ↓</kbd>
+          <span>Animate</span><kbd>M</kbd>
+          <span>Animate: more elements · play</span><kbd>⇧ click · R</kbd>
           <span>Talk &amp; point: hold to talk, tap to keep listening</span><kbd>V</kbd>
           <span>Copy context</span><kbd>${mod} C</kbd>
           <span>Open in editor</span><kbd>O</kbd>
           <span>Select parent / child</span><kbd>↑ ↓</kbd>
           <span>Show distances</span><kbd>Hold ${mod}</kbd>
-          <span>Click through to the page</span><kbd>Hold Shift</kbd>
+          <span>Click through to the page (not in Animate)</span><kbd>Hold Shift</kbd>
           <span>Send</span><kbd>${mod} Enter</kbd>
           <span>Tasks</span><kbd>T</kbd>
           <span>Task card: Keep · Undo · Follow up · Try again</span><kbd>K U F R</kbd>

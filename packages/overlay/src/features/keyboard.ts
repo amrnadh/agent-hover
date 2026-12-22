@@ -31,6 +31,8 @@ export function setupKeyboard(app: OverlayApp) {
     for (const id of ['ah-dest-menu', 'ah-scope-menu', 'ah-pill-menu', 'ah-dock-menu', 'ah-conn']) {
       if (visible(id)) { hide(id); return true; }
     }
+    if (api.sendEscape?.()) return true;
+    if (api.motionEscape?.()) return true;
     if (api.placeEscape?.()) return true;
     if (api.isTalkOpen?.()) { api.closeTalk(); return true; }
     if (visible('ah-comment-card')) { api.closeCommentCard(); return true; }
@@ -53,6 +55,12 @@ export function setupKeyboard(app: OverlayApp) {
         (active as HTMLElement).blur();
         // Escape in the composer closes it straight away (draft is kept).
         if (api.isComposerOpen?.() && shadow.contains(active)) api.closeComposer();
+        // Typing a new comment: Esc closes it when nothing is typed yet (a second Esc closes one with words).
+        else if (shadow.getElementById('ah-comment-card')?.contains(active)) api.dropEmptyCommentDraft?.();
+        else if (shadow.getElementById('ah-send-card')?.contains(active)) api.closeSend();
+        // A field in a panel on the dock: Esc just leaves the field.
+        else if ((active as Element).closest?.('.ah-sheet')) return;
+        else if (api.isMotionOpen?.() && shadow.contains(active)) api.motionEscape();
         else if (api.isPlaceOpen?.() && shadow.contains(active)) api.placeEscape();
         else if (api.isTalkOpen?.() && shadow.contains(active)) api.closeTalk();
         return;
@@ -62,6 +70,8 @@ export function setupKeyboard(app: OverlayApp) {
     }
     if (typing || e.defaultPrevented) return;
     // Place, while it's open, takes its own keys first: Alt (gaps), ⌘Z / ⇧⌘Z, ⌘D, ⌘↵, Delete, arrows, [ ].
+    // Motion, while it's on: R play, arrows, Delete, ⌘Z / ⇧⌘Z, ⌘↵ (Send, shared with Place).
+    if (api.motionKey?.(e)) return;
     if (api.placeKey?.(e)) return;
 
     if (e.key === 'Alt' && !e.repeat) {
@@ -87,7 +97,7 @@ export function setupKeyboard(app: OverlayApp) {
     // Zero interference: letter shortcuts only while Agent Hover is in use (a mode, a selection, or the sidebar).
     if (!state.mode && !sel && !state.side?.open && !api.isPlaceOpen?.()) return;
     // Letter shortcuts open inputs; stop the key from also being typed into them.
-    if (['c', 'C', 'b', 'B', 'o', 'O', 'd', 'D', 't', 'T', 'p', 'P', '?'].includes(e.key)) e.preventDefault();
+    if (['c', 'C', 'b', 'B', 'o', 'O', 'd', 'D', 't', 'T', 'p', 'P', 'm', 'M', '?'].includes(e.key)) e.preventDefault();
     switch (e.key) {
       case 'Enter':
         if (sel) { e.preventDefault(); api.openComposer(); }
@@ -105,6 +115,10 @@ export function setupKeyboard(app: OverlayApp) {
       case 'p':
       case 'P':
         api.togglePlace();
+        break;
+      case 'm':
+      case 'M':
+        api.toggleMotion();
         break;
       case 'o':
       case 'O':

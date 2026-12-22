@@ -39,6 +39,48 @@ test.describe('0.2 comments', () => {
     expect(after.comments.some((c: any) => c.text === text)).toBe(false);
   });
 
+  test('Esc closes an empty new comment; Place and Motion each take over from Comment', async ({ page }) => {
+    await openDemo(page);
+    const comment = page.locator('#ah-d-comment');
+    const card = page.locator('#ah-comment-card');
+    // Esc while the empty box has focus closes it; Comment stays on for the next click.
+    await comment.click();
+    // The how-to hint goes once you start (your first click), not after a timer.
+    await expect(page.locator('#ah-toast')).toContainText('Click anywhere on the page to leave a comment');
+    await clickHost(page, '#hero-primary-cta');
+    await expect(page.locator('#ah-toast')).toBeHidden();
+    await expect(page.locator('#ah-comment-input')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(card).toBeHidden();
+    await expect(comment).toHaveAttribute('aria-pressed', 'true');
+    // With words typed, Esc only leaves the box; a second Esc closes it.
+    await clickHost(page, '#hero-primary-cta');
+    await page.locator('#ah-comment-input').fill('keep me');
+    await page.keyboard.press('Escape');
+    await expect(card).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(card).toBeHidden();
+
+    // Opening Place turns Comment off, so the next click on the page is not a comment.
+    await clickHost(page, '#hero-primary-cta');
+    await expect(card).toBeVisible();
+    await page.locator('#ah-d-place').click();
+    await expect(page.locator('#ah-d-place')).toHaveAttribute('aria-pressed', 'true');
+    await expect(comment).toHaveAttribute('aria-pressed', 'false');
+    await expect(card).toBeHidden();
+    // Comment again closes the empty Place.
+    await comment.click();
+    await expect(page.locator('#ah-d-place')).toHaveAttribute('aria-pressed', 'false');
+
+    // Motion takes over from an open, empty new comment.
+    await clickHost(page, '#hero-primary-cta');
+    await expect(card).toBeVisible();
+    await page.locator('#ah-d-motion').click();
+    await expect(page.locator('#ah-d-motion')).toHaveAttribute('aria-pressed', 'true');
+    await expect(comment).toHaveAttribute('aria-pressed', 'false');
+    await expect(card).toBeHidden();
+  });
+
   test('Comments tab lists comments and sends open ones as one task', async ({ page, request }) => {
     const api = bridge(request);
     await openDemo(page);
