@@ -12,18 +12,20 @@ test.afterEach(async ({ request }) => {
 const center = async (page: Page, sel: string) => { const b = (await page.locator(sel).first().boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
 /**
  * The center of an element once it stops moving. Choosing something can scroll the page (smoothly) so the panel on
- * the dock doesn't cover it; where that happens depends on fonts and the OS (it did on Windows in CI).
+ * the dock doesn't cover it; where that happens depends on fonts and the OS (it did on Windows in CI). Animate redraws
+ * its marks while the page scrolls, so a mark can be replaced as it's measured (no box): that counts as still moving.
  */
 async function settled(page: Page, sel: string) {
-  let last = '';
-  for (let i = 0; i < 40; i++) {
-    const b = (await page.locator(sel).first().boundingBox())!;
-    const now = `${Math.round(b.x)},${Math.round(b.y)}`;
-    if (now === last) return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  let last = '', same = 0;
+  for (let i = 0; i < 80; i++) {
+    const b = await page.locator(sel).first().boundingBox();
+    const now = b ? `${Math.round(b.x)},${Math.round(b.y)}` : '';
+    same = b && now === last ? same + 1 : 0;
+    if (b && same >= 3) return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
     last = now;
-    await page.waitForTimeout(60);
+    await page.waitForTimeout(50);
   }
-  return center(page, sel);
+  throw new Error(`${sel} never stopped moving`);
 }
 const animating = (page: Page, sel: string) => page.locator(sel).evaluate((el) => el.getAnimations().length);
 /** A drag with the mouse, in steps, optionally bowing sideways so it makes a curve. */
