@@ -7,6 +7,7 @@ Everything under "Automated" runs in CI and with `npm run …`; the rest needs a
 - [x] Every package at the new version, internal dependencies at `^<version>` (`packages/*/package.json`, root `package.json`, `package-lock.json`).
 - [x] `## [Unreleased]` in `CHANGELOG.md` becomes `## [<version>] - <date>`, with a fresh empty `[Unreleased]` above it.
 - [x] Release notes in `docs/releases/v<version>.md` (the GitHub release uses them).
+- [ ] `npm run build && npm run plugin:build`, and commit `claude-plugin` (it takes the root version). Publish to npm before telling anyone about a new plugin version: `/agent-hover:start` installs the packages from npm.
 - [x] Docs match the code: `docs/bridge-api.md`, the package READMEs, `docs/testing-before-release.md`.
 
 ## Automated (must be green)
@@ -22,6 +23,7 @@ Everything under "Automated" runs in CI and with `npm run …`; the rest needs a
 Follow [testing-before-release.md](testing-before-release.md): `npm run registry:local` publishes the release to a registry on your machine, so `npx agent-hover init` and every agent get exactly what npm will serve.
 
 - [x] Claude Code (desktop app), Codex, Cursor: listen, a task end to end, Keep / Undo, `/agent-hover-status`
+- [ ] Claude Code plugin, in the terminal and the desktop app: install, `/agent-hover:start` in a new project and in one already set up, a task while you chat, `stop listening`, `/agent-hover:status`, `/agent-hover:help`
 - [x] OpenCode: connects (`opencode mcp list`)
 - [ ] Antigravity: re-test after the 401 fix (it connects from a global config now)
 

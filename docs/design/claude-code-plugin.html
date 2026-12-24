@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Hover · Claude Code plugin</title>
+<style>
+:root{--bg:#f3f2ec;--card:#fff;--ink:#121316;--mute:#5d6068;--line:#e2e0d8;--term:#141519;--tink:#e9e9ea;--tmute:#969aa3;--ok:#16a065;--warn:#c98a12;--sel:#0d99ff;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,Inter,"Segoe UI",sans-serif}
+button{font:inherit;color:inherit}button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+main{max-width:1120px;margin:0 auto;padding:44px 28px 90px}
+h1{font-size:28px;letter-spacing:-.02em;margin:0 0 4px}h2{font-size:19px;letter-spacing:-.01em;margin:56px 0 4px}h2+p{margin-bottom:14px}
+p{margin:0;color:var(--mute);max-width:68ch}
+code{font:13px/1.45 var(--mono);background:#eceae2;border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+/* steps */
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:26px 0 14px}
+.steps button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 13px;cursor:pointer;font-size:13.5px}
+.steps button[aria-current=step]{background:var(--ink);border-color:var(--ink);color:#fff}
+.say{display:flex;align-items:center;gap:16px;min-height:48px;margin-bottom:12px}.say p{flex:1;color:var(--ink)}
+.nav{display:flex;gap:6px}.nav button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 14px;cursor:pointer}.nav button.pri{background:var(--ink);color:#fff;border-color:var(--ink)}.nav button:disabled{opacity:.4;cursor:default}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px}
+.win{border-radius:12px;overflow:hidden;border:1px solid var(--line);height:476px;display:flex;flex-direction:column}
+.bar{font-size:12.5px;font-weight:600;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+.term{flex:1;background:var(--term);color:var(--tink);padding:16px 18px;font:13px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto}
+.term .u{display:block;background:#25272c;border-radius:6px;padding:4px 10px;margin:0 -10px 12px;color:#fff}.term .u:not(:first-child){margin-top:14px}
+.term i{font-style:normal;color:var(--tmute)}.term b{font-weight:600;color:#fff}.term .ok{color:#7fc8a0}
+/* the page */
+.page{flex:1;position:relative;background:#fbfaf7;overflow:hidden}
+.site{padding:16px 22px}.site .nv{display:flex;align-items:center;gap:16px;font-size:12.5px;color:#666}.site .nv b{color:#1c2a22;font-size:14px}.site .nv span:last-child{margin-left:auto;background:#1d5c42;color:#fff;border-radius:999px;padding:5px 13px}
+.site h4{font-size:27px;line-height:1.15;letter-spacing:-.03em;margin:20px 0 6px;color:#17211b}.site .s{font-size:13px;color:#667}
+.cta{position:relative;display:inline-block;margin-top:28px;font-size:13px;padding:8px 15px;border-radius:6px;background:#e4e2da;color:#333}
+.done .cta{background:#1d5c42;color:#fff;border-radius:999px}
+.selbox{position:absolute;inset:-3px;border:1.5px solid var(--sel);border-radius:3px}.selbox::before{content:"button · Hero.tsx";position:absolute;left:-1.5px;top:-22px;background:var(--sel);color:#fff;font-size:11px;padding:1px 6px;border-radius:3px;white-space:nowrap;font-style:normal}
+.mk{position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);white-space:nowrap;background:#fff;color:var(--ink);border:1px solid #dfe1e4;border-radius:999px;font-size:12px;padding:3px 10px;box-shadow:0 3px 12px rgba(0,0,0,.1)}
+.mk .d{margin-right:6px}.mk u{text-decoration:none;font-weight:600;margin-left:8px}
+.d{width:7px;height:7px;border-radius:50%;display:inline-block;background:#80858e}.d.ok{background:var(--ok)}.d.warn{background:var(--warn)}
+.sf{position:absolute;background:#fff;border:1px solid #dfe1e4;border-radius:12px;box-shadow:0 12px 32px -6px rgba(17,18,20,.18);font-size:13px}
+.ask{left:22px;top:234px;width:min(300px,calc(100% - 44px));padding:11px 12px}.ask .r{display:flex;align-items:center;margin-top:12px;color:var(--mute);font-size:12px}.ask .r span:last-child{margin-left:auto;background:var(--ink);color:#fff;border-radius:7px;padding:4px 11px}
+.dock{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:inline-flex;align-items:center;gap:2px;padding:5px 6px;border-radius:14px;border:1px solid #e3e5e8;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.12);color:#4b5058}
+.dock span{width:28px;height:28px;display:grid;place-items:center;position:relative}.dock .sep{width:1px;height:18px;background:#dcdee1;margin:0 4px}.dock .mark{color:var(--ink)}.dock .mark .d{position:absolute;right:1px;top:1px;box-shadow:0 0 0 2px #fff}
+svg.i{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;display:block}
+.toast{left:50%;bottom:70px;transform:translateX(-50%);border-radius:999px;padding:8px 15px;white-space:nowrap}
+.pop{left:50%;bottom:64px;transform:translateX(-50%);width:min(300px,calc(100% - 32px));padding:13px 14px}.pop .h{display:flex;align-items:center;gap:8px;font-weight:600}.pop p{font-size:12.5px;margin:6px 0 10px}
+.copy{display:flex;align-items:center;gap:8px;background:#f4f5f6;border-radius:8px;padding:6px 6px 6px 10px;font:12.5px var(--mono)}.copy button{margin-left:auto;font:600 12px -apple-system,sans-serif;background:var(--ink);color:#fff;border:0;border-radius:6px;padding:5px 11px;cursor:pointer}
+/* below */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.two>*{min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}.card h3{font-size:15px;margin:0 0 8px}.card ul{margin:0;padding-left:18px}.card li{margin:6px 0}
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}td{padding:11px 16px;border-top:1px solid var(--line);vertical-align:top}tr:first-child td{border-top:0}td:first-child{width:34%;font-weight:600}
+.list{display:flex;gap:16px;align-items:center}.ic{width:60px;height:60px;border-radius:14px;background:var(--ink);color:#fff;display:grid;place-items:center;flex:none}.list b{font-size:16px}
+@media(max-width:900px){main{padding:28px 18px 70px}.term{font-size:12px;padding:14px 15px}.steps{margin:18px 0 10px}}
+@media(max-width:660px){.stage,.two{grid-template-columns:minmax(0,1fr)}.say{flex-wrap:wrap}.win:first-child{height:250px}.win{height:400px}}
+</style>
+<main>
+<h1>Claude Code plugin</h1>
+<p>One command does everything: <code>/agent-hover:start</code>. Click through to see it from install to the first finished change.</p>
+
+<nav class="steps" id="steps" aria-label="Steps"></nav>
+<div class="say"><p id="say" aria-live="polite"></p><div class="nav"><button id="back">Back</button><button id="next" class="pri">Next</button></div></div>
+<div class="stage">
+  <div class="win"><div class="bar" id="tbar">Claude Code</div><div class="term" id="term"></div></div>
+  <div class="win"><div class="bar">Your app · localhost:5173</div><div class="page" id="page"></div></div>
+</div>
+
+<h2>What's inside</h2>
+<p>Three commands to know. Plain sentences work too: "start Agent Hover", "stop listening".</p>
+<table>
+<tr><td><code>/agent-hover:start</code></td><td>Sets the project up if needed, starts the dev server if needed, then listens.</td></tr>
+<tr><td><code>/agent-hover:status</code></td><td>What is waiting, in progress, or ready for you to review.</td></tr>
+<tr><td><code>/agent-hover:help</code></td><td>The short guide below. Also checks the setup when something isn't working.</td></tr>
+</table>
+
+<h2>Two short guides</h2>
+<p>One for people, one for Claude. Both ship inside the plugin.</p>
+<div class="two">
+<div class="card"><h3>For you, in <code>/agent-hover:help</code></h3><ul>
+<li><b>Inspect</b>: click anything, say what to change.</li>
+<li><b>Talk &amp; point</b>: hold V, speak, and click what you mean.</li>
+<li><b>Comment</b>: leave notes, send them together.</li>
+<li><b>Place</b>: drop an image where it should go.</li>
+<li><b>Animate</b>: drag something to where it starts.</li>
+<li><b>Like this, not that</b>: click a second element as the example.</li>
+<li>When it's done, choose <b>Keep</b> or <b>Undo</b> on the page.</li></ul></div>
+<div class="card"><h3>For Claude, read when it starts a task</h3><ul>
+<li>Follow the project's own rules first (<code>CLAUDE.md</code>).</li>
+<li>Reuse the components, colours and spacing already there.</li>
+<li>Change only what was pointed at. Never touch locked parts.</li>
+<li>Use the exact values sent by Place and Animate.</li>
+<li>If the request could mean two things, ask before editing.</li>
+<li>Finish with one or two plain sentences; they show on the page.</li></ul></div>
+</div>
+
+<h2>Name and look</h2>
+<p>The brand we already have, used in the plugin list, its README and later the directory. Nothing new to design.</p>
+<div class="card list"><span class="ic"><svg viewBox="0 0 32 32" width="38" height="38" fill="currentColor" id="bigmark"></svg></span><div><b>Agent Hover</b><p>Point at anything in your running app. Claude gets the exact file, line and styles.</p></div></div>
+
+<h2>When things aren't ready</h2>
+<p>Every case ends with a next step.</p>
+<table>
+<tr><td>The project isn't set up</td><td>Says what it will change and asks once.</td></tr>
+<tr><td>The dev server is off</td><td>Starts it. If you'd rather run it yourself, say so and it waits.</td></tr>
+<tr><td>Several apps in one repo</td><td>Lists them and asks which one.</td></tr>
+<tr><td>Not a React app on Vite or Next.js</td><td>Says it isn't supported yet and changes nothing.</td></tr>
+<tr><td>Already set up with <code>init</code></td><td>Keeps working. Offers to remove the old connection, so Claude Code isn't connected twice.</td></tr>
+<tr><td>The dev server stops</td><td>Keeps waiting and picks up again when it's back.</td></tr>
+<tr><td>Claude Code is closed</td><td>The page says so, and tasks wait for you.</td></tr>
+</table>
+</main>
+<script>
+const MARK='<rect x="3" y="3" width="18" height="18" rx="5"/><g shape-rendering="crispEdges"><rect x="24" y="12" width="2" height="2"/><rect x="22" y="14" width="2" height="2"/><rect x="24" y="16" width="2" height="2"/><rect x="22" y="18" width="2" height="2"/><rect x="20" y="20" width="2" height="2"/><rect x="24" y="20" width="2" height="2"/><rect x="14" y="22" width="2" height="2"/><rect x="18" y="22" width="2" height="2"/><rect x="22" y="22" width="2" height="2"/><rect x="12" y="24" width="2" height="2"/><rect x="16" y="24" width="2" height="2"/><rect x="20" y="24" width="2" height="2"/><rect x="24" y="24" width="2" height="2"/></g>';
+document.getElementById('bigmark').innerHTML=MARK;
+const IC=['<path d="M4.04 4.69a.5.5 0 0 1 .65-.65l16 6.5a.5.5 0 0 1-.06.95l-6.13 1.58a2 2 0 0 0-1.43 1.43l-1.58 6.13a.5.5 0 0 1-.95.06z"/>','<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>','<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>','<circle cx="15" cy="12" r="6"/><path d="M2.5 12h5"/><path d="M4.5 8h3"/><path d="M4.5 16h3"/>','<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>'];
+const dock=(c)=>`<div class="dock"><span class="mark"><svg viewBox="0 0 32 32" width="20" height="20" fill="currentColor">${MARK}</svg><i class="d ${c}"></i></span><i class="sep"></i>${IC.map(p=>`<span><svg class="i" viewBox="0 0 24 24" width="18" height="18">${p}</svg></span>`).join('')}</div>`;
+const site=(o={})=>`<div class="site ${o.done?'done':''}"><div class="nv"><b>Sorrel</b><span>Product</span><span>Pricing</span><span>Book a demo</span></div><h4>Invoicing that gets<br>you paid on time</h4><div class="s">Built for studios and agencies.</div><div class="cta">Start free trial${o.sel?'<i class="selbox"></i>':''}${o.mk?`<span class="mk">${o.mk}</span>`:''}</div></div>`;
+const u=(t)=>`<span class="u">${t}</span>`;
+const START='/agent-hover:start';
+const S=[
+ {n:'Install',bar:'Terminal',say:'Once per computer. It then works in every project.',
+  t:`<i>$</i> <b>claude plugin install agent-hover --marketplace amrnadh/agent-hover</b>\n\n<span class="ok">✔</span> Installed\n\n<i>Or type the same in Claude Code:\n/plugin install agent-hover --marketplace amrnadh/agent-hover</i>`,p:site()},
+ {n:'Start',say:'In your project, type one command. It asks once before changing anything.',
+  t:u(START)+`Agent Hover isn't in this project yet. I'll:\n\n  · install <b>@agent-hover/vite</b> (dev only)\n  · add it to vite.config.ts\n  · add .agent-hover/ to .gitignore\n\nThen I'll start your dev server and listen. OK?`,p:site()},
+ {n:'Ready',say:'The dock appears in your app. The green dot means Claude is listening.',
+  t:u('yes')+`<span class="ok">✔</span> Set up\n<span class="ok">✔</span> Running at http://localhost:5173\n\n<b>Listening.</b> Open the page, click anything and say what to change. You can keep chatting with me here.\n\n<i>New to it? /agent-hover:help</i>`,p:site()+dock('ok')+'<div class="sf toast">Claude Code is listening</div>'},
+ {n:'Point and ask',say:'Click something and say what you want. No file names, no describing where it is.',
+  t:u('yes')+`<span class="ok">✔</span> Set up\n<span class="ok">✔</span> Running at http://localhost:5173\n\n<b>Listening.</b> Open the page, click anything and say what to change. You can keep chatting with me here.`,p:site({sel:1})+'<div class="sf ask">Match the button in the header<div class="r"><span>To Claude Code</span><span>Send</span></div></div>'+dock('ok')},
+ {n:'Keep chatting',say:'Claude picks it up by itself. The chat stays free, so you can ask something else meanwhile.',
+  t:`<i>●</i> From the page: <b>Match the button in the header</b>\n  <i>Hero.tsx:42</i>\n`+u('what does useInvoices return?')+`It returns the invoice list, a loading flag and refetch().\n\n<i>Back to the button.</i>`,p:site({mk:'<i class="d warn"></i>Working'})+dock('ok')},
+ {n:'Review',say:'You review on the page, not in the chat. Claude is already waiting for the next one.',
+  t:`<i>●</i> From the page: <b>Match the button in the header</b>\n  <i>Hero.tsx:42</i>\n\n<span class="ok">✔</span> The button now uses the same Button component as the header.\n  <i>Changed Hero.tsx. Review it on the page.</i>\n\n<b>Listening.</b>`,p:site({done:1,mk:'<i class="d ok"></i>Done<u>Keep</u><u>Undo</u>'})+dock('ok')},
+ {n:'Not listening',say:'New. Today the page says "Sent" even when Claude is open but not listening. Now it tells you what to type.',
+  t:`<i>A new Claude Code session. Nothing typed yet.</i>`,p:site({mk:'<i class="d"></i>Waiting'})+dock('warn')+`<div class="sf pop"><div class="h"><i class="d warn"></i>Claude Code isn't listening</div><p>1 task is waiting. Type this in Claude Code and it picks it up.</p><div class="copy">${START}<button data-copy>Copy</button></div></div>`},
+];
+let k=0;const $=(i)=>document.getElementById(i);
+$('steps').innerHTML=S.map((s,i)=>`<button data-i="${i}">${s.n}</button>`).join('');
+function show(i){k=Math.max(0,Math.min(S.length-1,i));const s=S[k];$('say').textContent=s.say;$('tbar').textContent=s.bar||'Claude Code';$('term').innerHTML=s.t;$('page').innerHTML=s.p;$('back').disabled=!k;$('next').disabled=k===S.length-1;
+ document.querySelectorAll('#steps button').forEach((b,j)=>j===k?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));}
+$('steps').onclick=(e)=>{const b=e.target.closest('[data-i]');if(b)show(+b.dataset.i)};$('back').onclick=()=>show(k-1);$('next').onclick=()=>show(k+1);
+$('page').onclick=(e)=>{const b=e.target.closest('[data-copy]');if(b){navigator.clipboard?.writeText(START).catch(()=>{});b.textContent='Copied'}};
+addEventListener('keydown',(e)=>{if(e.key==='ArrowRight')show(k+1);if(e.key==='ArrowLeft')show(k-1)});
+show(0);
+</script>
+</html>

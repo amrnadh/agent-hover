@@ -41,7 +41,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **This one or all of them.** When the element belongs to a component used more than once on the page, Ask shows a small "1 of 3" chip: choose this one (the default) or all of them. Hovering it outlines every one on the page. The prompt says which, and the task records `scope` and the count.
 - **Page errors in prompts.** Console errors, uncaught errors and failed requests since the page loaded go into the prompt under "On this page", newest last and repeats folded, with tokens in URLs hidden. Settings › When you press Send turns it off.
 
+- **A Claude Code plugin.** Install it once (`claude plugin install agent-hover --marketplace amrnadh/agent-hover`), then type `/agent-hover:start` in any project. It sets the project up if needed (it shows the changes and asks once), starts the dev server if it's off, and listens in the background: Claude picks up what you send by itself, and the chat stays free in between.
+  - `/agent-hover:status` shows what is waiting, in progress or ready to review. `/agent-hover:help` is a short guide, and checks the setup when something isn't working.
+  - Claude also gets a short guide on making these changes well: the project's own rules first, reuse what's there, change only what you pointed at.
+  - Its server is bundled, so it starts at once and there's nothing to approve per project. It only joins the dev server of the project you opened.
+  - Set up with `init` before? That keeps working. `/agent-hover:start` offers to remove the older connection, so Claude Code isn't connected twice.
+  - `npx agent-hover init --agent none` sets up a project without connecting an agent, and `doctor` knows about the plugin.
+- **The page says whether your agent is listening.** Before, it said "Sent to Claude Code" whenever Claude Code was open. Now the dot is green when your agent will pick up what you send, and amber when it won't: the dock and the task's card then show what to type, with a Copy button, and the task says "Waiting". A message tells you when it starts listening. This works for every agent, and `doctor` checks it too.
+
 ### Fixed
+- In an app whose HTML doesn't declare UTF-8 (`<meta charset>`), quotes and dots on the page and in the prompt came out garbled (“Â·”).
+- The dock's tooltip no longer shows behind a panel you opened from the same button.
 - `get_component_source` (the bridge's `POST /api/source`) read the wrong path for every file and failed: it joined the project folder onto a path that already had it.
 
 ### Changed

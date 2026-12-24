@@ -19,6 +19,8 @@ The demo (`demo/`) is a small React + Vite app used for development and as the e
 
 To try the agent side, register the local MCP server with your agent (for Claude Code: `claude mcp add agent-hover -- node /path/to/agent-hover/packages/mcp/dist/index.js`) and start the agent in `demo/`.
 
+To try the Claude Code plugin from your checkout: `claude --plugin-dir ./claude-plugin`.
+
 ## Layout
 
 | Path | |
@@ -30,6 +32,7 @@ To try the agent side, register the local MCP server with your agent (for Claude
 | `packages/overlay` | The in-page UI, one shadow root. `src/client.ts` wires the modules in `app/`, `bridge/`, `features/`, `ui/`, `lib/` |
 | `packages/mcp` | MCP server (stdio) |
 | `packages/cli` | `npx agent-hover` (init, doctor, mcp, rules). No runtime dependencies on purpose |
+| `claude-plugin` | The Claude Code plugin: `skills/` (commands and guides), `server/` (bundles of `packages/mcp` and `packages/cli`, committed because Claude Code installs straight from this repository) |
 | `docs/design/prototype.html` | The approved UI design; the overlay follows it |
 | `docs/bridge-api.md` | Bridge HTTP and WebSocket API |
 
@@ -40,6 +43,7 @@ npm run typecheck
 npm test                     # unit tests (vitest)
 npm run test:e2e:isolated    # e2e (Playwright) against a throwaway git copy of the demo on port 5175
 npm run pack:check           # what each package would publish
+npm run plugin:build         # after changing packages/mcp, cli or core: rebuild claude-plugin/server and commit it
 npm run screenshots          # refresh the README images in docs/screenshots (tests otherwise save to test-results/)
 ```
 

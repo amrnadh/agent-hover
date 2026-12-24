@@ -43,6 +43,16 @@ Then:
 3. Press **Ask**, type what to change, press **⌘/Ctrl + Enter**.
 4. Run **`/agent-hover`** in your agent (**`$agent-hover`** in Codex), or tell it **"Listen for agent-hover tasks."** It picks up each task you send, does it, reports back, and waits for the next one. **`/agent-hover-status`** shows what is waiting.
 
+### Using Claude Code? Install the plugin instead
+
+Once per computer:
+
+```bash
+claude plugin install agent-hover --marketplace amrnadh/agent-hover
+```
+
+Then, in any project, type **`/agent-hover:start`** in Claude Code. It sets the project up if needed (it shows the changes and asks once), starts your dev server, and listens in the background, so the chat stays free. **`/agent-hover:status`** shows what is waiting, **`/agent-hover:help`** is a short guide. Needs Claude Code 2.1.292 or later. [More about the plugin](claude-plugin/README.md)
+
 Something not working? `npx agent-hover doctor` checks the plugin, the dev server, the token and the agent connection, and tells you what to fix.
 
 <details>
@@ -114,7 +124,7 @@ With the Pages Router, put it in `pages/_document.tsx` after `<NextScript />`, i
 
 ## How it works
 
-**The dock** sits on your running app, in development only. It shows whether your agent is connected, starts everything below, and its Tasks dot tells you when something needs you.
+**The dock** sits on your running app, in development only. It shows whether your agent is listening (green) or needs you to start it (amber, with what to type), starts everything below, and its Tasks dot tells you when something needs you.
 
 <p align="center">
   <picture>
@@ -187,7 +197,7 @@ Long components send only the ~90 lines around the element by default (Settings 
 
 | Tool | How |
 |------|-----|
-| Claude Code | MCP, project `.mcp.json` (set up by `init`) |
+| Claude Code | The [plugin](claude-plugin/README.md), or MCP in the project's `.mcp.json` (set up by `init`) |
 | Cursor | MCP, project `.cursor/mcp.json` (set up by `init`) |
 | Codex | MCP, project `.codex/config.toml` (set up by `init`) |
 | OpenCode | MCP, project `opencode.json` (set up by `init`) |
@@ -243,6 +253,7 @@ Details: [SECURITY.md](SECURITY.md) and the [bridge API](docs/bridge-api.md).
 | Package | |
 |---------|--|
 | [`agent-hover`](packages/cli) | `npx agent-hover`: init, doctor, MCP config per agent |
+| [`claude-plugin`](claude-plugin) | The Claude Code plugin: commands, guides and the bundled server |
 | [`@agent-hover/vite`](packages/vite) | Vite plugin |
 | [`@agent-hover/next`](packages/next) | Next.js: config wrapper, instrumentation hook, `<AgentHover />` |
 | [`@agent-hover/bridge`](packages/bridge) | The local bridge both use (task queue, checkpoints, source lookup) |
