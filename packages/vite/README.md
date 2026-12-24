@@ -241,4 +241,4 @@ Remove `agentHover()` and its import from your Vite config, remove the `agent-ho
 
 ## License
 
-MIT
+Apache License 2.0. Copyright 2026 Amarnadh P B. See LICENSE and NOTICE.

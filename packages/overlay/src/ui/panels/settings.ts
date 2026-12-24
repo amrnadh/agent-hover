@@ -110,7 +110,7 @@ export function setupSettingsPanel(app: OverlayApp) {
           <span>Hide / show dock</span><kbd>${mod} ⇧ X</kbd>
           <span>Close / deselect</span><kbd>Esc</kbd></div></section>
         <section class="ah-set" id="ah-set-about" style="border:0"><h4>About</h4>
-          <p>Agent Hover${version ? ' ' + esc(version) : ''} · bridge on port ${port} · MIT</p>
+          <p>Agent Hover${version ? ' ' + esc(version) : ''} · bridge on port ${port} · Apache-2.0</p>
           ${state.updateAvailable ? `<p><b>${esc(state.updateAvailable.latest)}</b> is available (you have ${esc(state.updateAvailable.current)}). Run this in your project, then restart the dev server and your agent:</p>
             <pre class="ah-snippet" tabindex="0">${esc(state.updateAvailable.command || UPDATE_CMD)}</pre>
             <div class="ah-actions"><button class="ah-tbtn outline" data-act="copy-update">${icon('copy', 14)}Copy</button>${state.updateAvailable.releaseUrl ? `<a class="ah-tbtn quiet" href="${esc(state.updateAvailable.releaseUrl)}" target="_blank" rel="noopener">What's new</a>` : ''}</div>` : ''}

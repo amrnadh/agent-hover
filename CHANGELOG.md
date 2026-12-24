@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `get_component_source` (the bridge's `POST /api/source`) read the wrong path for every file and failed: it joined the project folder onto a path that already had it.
 
 ### Changed
+- **License: Apache-2.0.** Agent Hover is now licensed under the Apache License 2.0 instead of MIT, with a NOTICE file naming the copyright holder. Anyone who redistributes it has to keep the NOTICE and mark the files they changed. Versions 0.2.1 and earlier stay under MIT.
 - **The bridge is its own package, `@agent-hover/bridge`**, shared by `@agent-hover/vite` and `@agent-hover/next`. `@agent-hover/vite` re-exports what it exported before (`BridgeServer`, …), so nothing changes for Vite apps. The bridge's source search also skips `.next/`, and update notices name the package your app installs.
 - **Ask looks like a chat box.** One rounded surface: what you selected on a quiet line at the top, a large field that grows as you type, and a bottom bar with your agent as a chip, the mic, and a round send button that lights up once there's something to send. Close it with the × or Esc.
 - **One card system.** Every card is built the same way: cards you write in (Ask, Talk & point, a new comment) are a chat box with a round send button; cards that report something start with a status shape (a clock while waiting, a spinner while working, a check when done, an alert when it stopped), so state reads without colour.

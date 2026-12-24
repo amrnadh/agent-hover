@@ -10,4 +10,4 @@ npx agent-hover init
 
 ## License
 
-MIT
+Apache License 2.0. Copyright 2026 Amarnadh P B. See LICENSE and NOTICE.

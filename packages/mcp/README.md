@@ -90,4 +90,4 @@ The server connects to the dev server of the project you're working on. It looks
 
 ## License
 
-MIT
+Apache License 2.0. Copyright 2026 Amarnadh P B. See LICENSE and NOTICE.
