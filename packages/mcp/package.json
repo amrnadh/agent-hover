@@ -12,7 +12,8 @@
     "dist",
     "!dist/**/*.map",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE"
   ],
   "publishConfig": {
     "access": "public"
@@ -46,7 +47,7 @@
     "react",
     "ai-agent"
   ],
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/amrnadh/agent-hover.git",

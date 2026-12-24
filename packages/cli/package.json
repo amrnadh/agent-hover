@@ -10,7 +10,8 @@
     "dist",
     "!dist/**/*.map",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE"
   ],
   "engines": {
     "node": ">=20"
@@ -37,7 +38,7 @@
     "vibe-coding",
     "cli"
   ],
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/amrnadh/agent-hover.git",

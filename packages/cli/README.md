@@ -84,4 +84,4 @@ Node 20 or newer, and a Vite 5+ project with React 18 or 19, or a Next.js 15+ pr
 
 ## License
 
-MIT
+Apache License 2.0. Copyright 2026 Amarnadh P B. See LICENSE and NOTICE.

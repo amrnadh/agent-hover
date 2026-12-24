@@ -9,7 +9,7 @@
 
 [![npm](https://img.shields.io/npm/v/@agent-hover/vite?label=%40agent-hover%2Fvite)](https://www.npmjs.com/package/@agent-hover/vite)
 [![CI](https://github.com/amrnadh/agent-hover/actions/workflows/ci.yml/badge.svg)](https://github.com/amrnadh/agent-hover/actions/workflows/ci.yml)
-[![MIT](https://img.shields.io/badge/license-MIT-black)](LICENSE)
+[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-black)](LICENSE)
 [![Website](https://img.shields.io/badge/website-docs%20%26%20live%20demo-black)](https://amrnadh.github.io/agent-hover/)
 
 **Can't describe it? Point at it.**
@@ -253,4 +253,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in the [CHANGELOG](CH
 
 ## License
 
-MIT
+Apache License 2.0. Copyright 2026 Amarnadh P B. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+Versions 0.2.1 and earlier were released under the MIT License.
