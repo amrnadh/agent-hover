@@ -1,7 +1,7 @@
 import { esc, writePref } from '../../lib/ui.js';
 import { icon } from '../../lib/icon.js';
 import { prettyAgentName } from '../../lib/task-status.js';
-import { AGENT_SETUPS, EDITORS, setupForClient } from '../../lib/agents.js';
+import { AGENT_SETUPS, EDITORS, listenCommand } from '../../lib/agents.js';
 import type { OverlayApp } from '../../app/context.js';
 
 declare const __AH_VERSION__: string;
@@ -41,9 +41,9 @@ export function setupSettingsPanel(app: OverlayApp) {
         <section class="ah-set" id="ah-set-agents"><h4>Agents</h4>
           ${agents.length
             ? agents.map((a: any) => {
-                const s = setupForClient(a.client);
-                const how = s?.listen ? `<span class="ah-code">${esc(s.listen)}</span> to listen` : 'connected';
-                return `<div class="ah-agent"><span class="ah-dot ok"></span>${esc(prettyAgentName(a.client))}${a.sessions > 1 ? `<span class="ah-muted">· ${a.sessions} sessions</span>` : ''}<span class="ah-muted end">${how}</span></div>`;
+                const command = listenCommand(a);
+                const how = a.listening ? 'listening' : command ? `<span class="ah-code">${esc(command)}</span> to listen` : 'connected';
+                return `<div class="ah-agent"><span class="ah-dot ${a.listening === false ? 'warn' : 'ok'}"></span>${esc(prettyAgentName(a.client))}${a.sessions > 1 ? `<span class="ah-muted">· ${a.sessions} sessions</span>` : ''}<span class="ah-muted end">${how}</span></div>`;
               }).join('')
             : `<p>${state.isBridgeConnected ? 'No agent connected yet.' : 'The dev server is offline.'} Ask and Comment still work: prompts go to your clipboard.</p>`}
           <details class="ah-sec ah-setup" ${showSetup ? 'open' : ''}><summary>${icon('chev-right', 12)}<span class="chev-label">${agents.length ? 'Connect another agent' : 'Connect an agent'}</span></summary>

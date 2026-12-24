@@ -22,7 +22,7 @@ async function liveDock(page: Page, request: APIRequestContext, theme: Theme) {
   const api = bridge(request);
   await page.emulateMedia({ colorScheme: theme });
   await openDemo(page);
-  await api.post('/agent/presence', { client: 'claude-code' });
+  await api.listen();
   const { task } = await api.post('/agent/tasks', {
     instruction: 'Make the button a little larger',
     target: { component: 'Hero', file: 'src/components/Hero.tsx', selector: 'button#hero-primary-cta' },
@@ -157,7 +157,7 @@ test.describe('README', () => {
     const api = bridge(request);
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.emulateMedia({ colorScheme: 'light' });
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     const hero = 'src/components/Hero.tsx';
     const make = async (instruction: string, selector: string, display: string, line: number) =>
       (await api.post('/agent/tasks', { instruction, target: { component: 'Hero', file: hero, lineStart: line, selector }, payload: { display, prompt: instruction }, assignee: 'claude-code' })).task.id as string;

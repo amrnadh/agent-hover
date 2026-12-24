@@ -41,6 +41,25 @@ export function setupForClient(client: string): AgentSetup | undefined {
   return AGENT_SETUPS.find((a) => a.id === id);
 }
 
+/** An agent as the bridge reports it (GET /api/agent/presence). */
+export interface ConnectedAgent {
+  client: string;
+  sessions?: number;
+  /** Whether it picks up what you send. Bridges before 0.3 don't say: undefined. */
+  listening?: boolean;
+  /** Connected through the Claude Code plugin, which has its own command. */
+  plugin?: boolean;
+}
+
+/** What to type in an agent so it starts listening; undefined when it has no command and you ask it in words. */
+export function listenCommand(agent: Pick<ConnectedAgent, 'client' | 'plugin'> | null | undefined): string | undefined {
+  if (!agent) return undefined;
+  return agent.plugin ? '/agent-hover:start' : setupForClient(agent.client)?.listen;
+}
+
+/** Said to an agent without a command. */
+export const LISTEN_PHRASE = 'Listen for agent-hover tasks';
+
 export const EDITORS: Array<[string, string]> = [
   ['cursor', 'Cursor'],
   ['vscode', 'VS Code'],

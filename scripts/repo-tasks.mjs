@@ -10,6 +10,7 @@ const task = process.argv[2];
 
 if (task === 'sync-license') {
   for (const d of packages) cpSync(path.join(root, 'LICENSE'), path.join(root, 'packages', d, 'LICENSE'));
+  cpSync(path.join(root, 'LICENSE'), path.join(root, 'claude-plugin', 'LICENSE'));
 } else if (task === 'clean') {
   for (const d of readdirSync(path.join(root, 'packages'))) rmSync(path.join(root, 'packages', d, 'dist'), { recursive: true, force: true });
   rmSync(path.join(root, 'demo', 'dist'), { recursive: true, force: true });

@@ -1,0 +1,47 @@
+# Agent Hover for Claude Code
+
+Point at anything in your running app. Claude gets the exact file, line and styles.
+
+Agent Hover adds a small dock to your React app while you develop. Click an element, say what should change, and Claude makes the change in the right file. You review it on the page and choose Keep or Undo. The chat stays free while Claude listens.
+
+## Install
+
+```
+claude plugin install agent-hover --marketplace amrnadh/agent-hover
+```
+
+Or type the same inside Claude Code, starting with `/plugin install`. You do this once; it then works in every project.
+
+## Use it
+
+In your project, type:
+
+```
+/agent-hover:start
+```
+
+The first time, Claude shows what it will add to the project and asks. Then it starts your dev server and listens.
+
+| Command | What it does |
+| --- | --- |
+| `/agent-hover:start` | Sets the project up if needed, starts the dev server if needed, then listens |
+| `/agent-hover:status` | What is waiting, in progress, or ready for you to review |
+| `/agent-hover:help` | A short guide, and a setup check when something isn't working |
+
+Plain sentences work too: "start Agent Hover", "stop listening".
+
+## Works with
+
+React apps on Vite or Next.js 15 and later. Needs Node 20 or later, and Claude Code 2.1.292 or later for the one-line install.
+
+## What it runs, and your data
+
+- A local server that connects Claude Code to your dev server, and a small background command that waits for what you send.
+- Everything stays on your computer. The plugin sends nothing anywhere else. Your dev server asks npm once a day whether a newer Agent Hover is out; the full documentation says how to turn that off.
+- Setting up a project installs `@agent-hover/vite` or `@agent-hover/next` as a dev dependency. Neither ends up in your production build.
+
+## Already used `agent-hover init`?
+
+That setup keeps working. With the plugin installed, Claude Code would be connected twice, so `/agent-hover:start` offers to remove the older entry from `.mcp.json`. It never does so without asking.
+
+[Full documentation](https://github.com/amrnadh/agent-hover#readme) · [Report a problem](https://github.com/amrnadh/agent-hover/issues)

@@ -46,7 +46,12 @@ import type {
  * reloads when the dev server restarts; after an update the page compares this with what it needs and asks for a
  * restart instead of failing. Bump it with BRIDGE_API in packages/overlay/src/lib/bridge-api.ts when routes change.
  */
-export const BRIDGE_API = 3;
+export const BRIDGE_API = 4;
+
+/** How long an agent still counts as listening after a wait ends: it is about to ask again, or to pick up the task. */
+const LISTEN_GRACE_MS = 20_000;
+/** After a background listener was told about a task, while the agent finishes what it is doing and comes for it. */
+const LISTEN_TOLD_MS = 5 * 60_000;
 
 /** Folders the source search never looks in (build output, dependencies, git). */
 export const DEFAULT_IGNORE = ['node_modules/**', 'dist/**', '.git/**', '.next/**'];
@@ -96,6 +101,10 @@ function forClient(task: AgentTask, client: string): boolean {
   return !task.assignee || !client || task.assignee === client;
 }
 
+/** What a page shows about the agents; two lists with the same key look the same. */
+const presenceKey = (agents: Array<{ client: string; sessions: number; listening: boolean }>) =>
+  agents.map((a) => `${a.client}:${a.sessions}:${a.listening}`).sort().join('|');
+
 export class BridgeServer {
   private app: express.Express;
   private httpServer: HttpServer | null = null;
@@ -108,7 +117,11 @@ export class BridgeServer {
   private taskStore: TaskStore;
   private checkpoints: CheckpointStore;
   /** Connected agents by MCP server instance (one per agent session); older servers without an instance by client name. */
-  private agentPresence: Map<string, { client: string; version?: string; lastSeen: number }> = new Map();
+  private agentPresence: Map<string, { client: string; version?: string; lastSeen: number; plugin?: boolean }> = new Map();
+  /** Who is waiting for tasks, by client name: waits open right now, until when it still counts
+   *  without one, and when its last session closed. */
+  private listeners: Map<string, { open: number; until: number; left: number }> = new Map();
+  private lastPresenceSent = '';
   private presenceTimer: ReturnType<typeof setInterval> | null = null;
   /** Ports tried after the first one (busy or reserved), at most 10. */
   private portAttempts = 0;
@@ -1054,8 +1067,11 @@ export class BridgeServer {
 
     // Presence endpoints (P1-06)
     this.app.post('/api/agent/presence', (req, res) => {
-      const { client = 'agent', version, instance } = req.body || {};
-      this.agentPresence.set(typeof instance === 'string' && instance ? instance : client, { client, version, lastSeen: Date.now() });
+      const { client = 'agent', version, instance, plugin } = req.body || {};
+      this.agentPresence.set(typeof instance === 'string' && instance ? instance : client, {
+        client, version, lastSeen: Date.now(),
+        ...(plugin === true ? { plugin: true } : {}),
+      });
       this.lastMcpHello = Date.now();
       this.broadcastPresence();
       res.json({ ok: true, registered: true });
@@ -1065,7 +1081,7 @@ export class BridgeServer {
     this.app.delete('/api/agent/presence', (req, res) => {
       const { instance, client } = req.body || {};
       const key = typeof instance === 'string' && instance ? instance : typeof client === 'string' ? client : '';
-      const removed = !!key && this.agentPresence.delete(key);
+      const removed = this.dropPresence(key);
       if (removed) this.broadcastPresence();
       res.json({ ok: true, removed });
     });
@@ -1126,21 +1142,36 @@ export class BridgeServer {
 
     // Listen mode: long-poll for the oldest queued task (GET /api/agent/tasks/next?wait=<seconds>).
     // Returns immediately when a task is queued, otherwise holds the request until one arrives or
-    // `wait` (max 30 s) elapses. The returned task is marked delivered.
+    // `wait` (max 30 s) elapses. The returned task is marked delivered, unless ?peek=1: a background listener only
+    // says that something is waiting, and the agent then takes it itself.
     // Registered before /api/agent/tasks/:id so "next" is not treated as an id.
     this.app.get('/api/agent/tasks/next', async (req, res) => {
       const waitSeconds = Math.min(Math.max(parseInt(req.query.wait as string, 10) || 0, 0), 30);
 
       // ?client= is the asking agent: it gets tasks sent to it by name, or to any agent.
       const client = typeof req.query.client === 'string' ? req.query.client : '';
+      const peek = req.query.peek === '1';
       const takeOldestQueued = async () => {
         const queued = this.taskStore.listTasks({ status: ['queued'] }).filter((t) => forClient(t, client));
         const oldest = queued[queued.length - 1];
-        return oldest ? this.taskStore.markDelivered(oldest.id) : null;
+        return oldest ? (peek ? oldest : this.taskStore.markDelivered(oldest.id)) : null;
+      };
+      // While this request is open, the agent is listening. Afterwards it still counts for a moment (see listenerFor).
+      const listener = this.listenerFor(client);
+      listener.open++;
+      this.presenceMayHaveChanged();
+      let left = false;
+      const stopListening = (told: boolean) => {
+        if (left) return;
+        left = true;
+        listener.open--;
+        // Set, not extended: taking a task ends the wait for the agent to come for it.
+        listener.until = Date.now() + (told && peek ? LISTEN_TOLD_MS : LISTEN_GRACE_MS);
       };
 
       const ready = await takeOldestQueued();
       if (ready || waitSeconds === 0) {
+        stopListening(!!ready);
         res.json({ task: ready, timedOut: !ready });
         return;
       }
@@ -1152,6 +1183,7 @@ export class BridgeServer {
         clearTimeout(timer);
         this.taskStore.off('task:created', onCreated);
         res.off('close', onClose);
+        stopListening(!!task);
         if (!res.writableEnded) res.json({ task, timedOut: !task });
       };
       const onCreated = () => {
@@ -1160,6 +1192,7 @@ export class BridgeServer {
       const onClose = () => {
         // Client went away (e.g. the agent's tool call was cancelled): stop listening, deliver nothing.
         settled = true;
+        stopListening(false);
         clearTimeout(timer);
         this.taskStore.off('task:created', onCreated);
       };
@@ -1694,7 +1727,7 @@ export class BridgeServer {
   public start(): Promise<number> {
     // Tell the page when an agent times out, so it doesn't wait for its own slow refresh.
     if (!this.presenceTimer) {
-      this.presenceTimer = setInterval(() => { if (this.prunePresence()) this.broadcastPresence(); }, 5000);
+      this.presenceTimer = setInterval(() => { if (this.prunePresence()) this.broadcastPresence(); else this.presenceMayHaveChanged(); }, 5000);
       this.presenceTimer.unref?.();
     }
     return new Promise((resolve, reject) => {
@@ -1882,7 +1915,6 @@ export class BridgeServer {
     }
   }
 
-  /** Drop agents not heard from in 25 s (a crash, or a server too old to say goodbye). True if any were dropped. */
   /** Staged Place assets leave once no task refers to them (removed, cleared or a week old). */
   private sweepPlaceAssets() {
     const inUse = new Set<string>();
@@ -1893,38 +1925,79 @@ export class BridgeServer {
     sweepAssets(this.projectRoot, inUse).catch(() => {});
   }
 
+  /** Drop agents not heard from in 25 s (a crash, or a server too old to say goodbye). True if any were dropped. */
   private prunePresence(): boolean {
     const cutoff = Date.now() - 25000;
     let removed = false;
     for (const [key, val] of this.agentPresence.entries()) {
       if (val.lastSeen < cutoff) {
-        this.agentPresence.delete(key);
+        this.dropPresence(key);
         removed = true;
       }
     }
     return removed;
   }
 
+  /** An agent session is gone. When it was that agent's last one, whatever it was waiting for or working on is too. */
+  private dropPresence(key: string): boolean {
+    const gone = this.agentPresence.get(key);
+    if (!gone) return false;
+    this.agentPresence.delete(key);
+    if (![...this.agentPresence.values()].some((a) => a.client === gone.client)) {
+      Object.assign(this.listenerFor(gone.client), { until: 0, left: Date.now() });
+    }
+    return true;
+  }
+
+  private listenerFor(client: string): { open: number; until: number; left: number } {
+    let l = this.listeners.get(client);
+    if (!l) this.listeners.set(client, (l = { open: 0, until: 0, left: 0 }));
+    return l;
+  }
+
+  /**
+   * Whether an agent picks up what you send without being told: it is waiting for tasks, just was, or is working on
+   * one (it asks for the next when it's done). An open agent that nobody told to listen is connected, not listening.
+   */
+  private isListening(client: string): boolean {
+    const now = Date.now();
+    const l = this.listenerFor(client);
+    if (this.taskStore.listTasks({ status: ['in_progress'] }).some((t) => t.claimedBy === client && Date.parse(t.updatedAt) > l.left)) l.until = Math.max(l.until, now + LISTEN_GRACE_MS);
+    const anyone = this.listeners.get(''); // a wait that didn't say who it is for
+    return l.open > 0 || now < l.until || (!!anyone && anyone.open > 0);
+  }
+
+  /** Tell pages when someone starts or stops listening; heartbeats and polls alone say nothing new. */
+  private presenceMayHaveChanged() {
+    if (presenceKey(this.presenceList()) !== this.lastPresenceSent) this.broadcastPresence();
+  }
+
   /** Connected agents, one entry per agent with its number of sessions, most recently active first
    * (the overlay sends to the first one by default). */
   private presenceList() {
     this.prunePresence();
-    const byClient = new Map<string, { client: string; version?: string; lastSeen: number; sessions: number }>();
+    const byClient = new Map<string, { client: string; version?: string; lastSeen: number; sessions: number; plugin?: boolean }>();
     for (const a of this.agentPresence.values()) {
       const seen = byClient.get(a.client);
       if (!seen) byClient.set(a.client, { ...a, sessions: 1 });
       else {
         seen.sessions++;
+        seen.plugin ||= a.plugin;
         if (a.lastSeen > seen.lastSeen) Object.assign(seen, { lastSeen: a.lastSeen, version: a.version });
       }
     }
     return Array.from(byClient.values())
       .sort((a, b) => b.lastSeen - a.lastSeen)
-      .map((a) => ({ client: a.client, version: a.version, sessions: a.sessions, lastSeen: new Date(a.lastSeen).toISOString() }));
+      .map((a) => ({
+        client: a.client, version: a.version, sessions: a.sessions, lastSeen: new Date(a.lastSeen).toISOString(),
+        listening: this.isListening(a.client),
+        ...(a.plugin ? { plugin: true } : {}),
+      }));
   }
 
   private broadcastPresence() {
     const agents = this.presenceList();
+    this.lastPresenceSent = presenceKey(agents);
     this.broadcast({
       type: 'presence.updated',
       data: { agents, connected: agents.length > 0 },

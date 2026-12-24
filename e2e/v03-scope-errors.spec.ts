@@ -26,7 +26,7 @@ test.describe('0.3 scope and page errors', () => {
   test('a shared component: Ask says how many there are, outlines them on hover, and sends the choice', async ({ page, request }) => {
     await openDemo(page);
     const api = bridge(request);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     // The amount inside the second <StatCard /> (brought into view, clear of the hint above the dock).
     await page.locator('text=$3,150').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(300);
@@ -63,7 +63,7 @@ test.describe('0.3 scope and page errors', () => {
   test('console errors and failed requests on the page go into the prompt, and Settings turns it off', async ({ page, request }) => {
     await openDemo(page);
     const api = bridge(request);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     await page.evaluate(async () => {
       console.error('Invoice total is NaN for client 7');
       await fetch('http://127.0.0.1:9/invoices?token=secret123').catch(() => {});

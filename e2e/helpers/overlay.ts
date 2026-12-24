@@ -12,6 +12,12 @@ export function bridge(request: APIRequestContext) {
   return {
     get: (p: string) => request.get(base + p, { headers }).then((r) => r.json()),
     post: (p: string, data: unknown) => request.post(base + p, { headers, data }).then((r) => r.json()),
+    remove: (p: string, data: unknown) => request.delete(base + p, { headers, data }).then((r) => r.json()),
+    /** An agent that is open and listening, as wait_for_agent_task or the plugin's background listener makes it. */
+    async listen(client = 'claude-code', extra: Record<string, unknown> = {}) {
+      await request.post(base + '/agent/presence', { headers, data: { client, ...extra } });
+      await request.get(`${base}/agent/tasks/next?peek=1&client=${client}`, { headers });
+    },
     /** Cancel tasks still waiting for an agent, so a test that needs “the next task” gets its own. */
     async cancelWaiting() {
       const { tasks } = await request.get(base + '/agent/tasks?limit=100', { headers }).then((r) => r.json());

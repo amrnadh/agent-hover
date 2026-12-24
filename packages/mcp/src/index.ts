@@ -21,10 +21,19 @@ import { discoverSession, BRAND } from "@agent-hover/core";
 import { randomUUID } from "crypto";
 import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
-import { dirname, join } from "path";
+import { dirname, join, resolve } from "path";
 
 /** Default port for the Agent Hover bridge server */
 const DEFAULT_BRIDGE_PORT = 9850;
+
+/** Set by the Claude Code plugin, which runs this server in every project you open. */
+const IN_PLUGIN = process.env[`${BRAND.envPrefix}_PLUGIN`] === "1";
+
+/** In the plugin: the project to talk to, when a repo has several apps running (wait_for_agent_task's `project`). */
+let chosenProject: string | null = null;
+
+/** Tells the page this agent is here. Set once connected (main). */
+let announcePresence: () => void = () => {};
 
 /** The agent's workspace folders (MCP roots), for agents that start this server outside the project. */
 let workspaceRoots: string[] = [];
@@ -46,6 +55,9 @@ async function refreshRoots(): Promise<void> {
  * 2. The running dev server's session: from AGENT_HOVER_SESSION, the working folder, the agent's workspace
  *    folders, or the dev servers listed in ~/.agent-hover (discoverSession)
  * 3. DEFAULT_BRIDGE_PORT (9850)
+ *
+ * In the plugin, only a dev server of the project you opened counts: otherwise Claude Code in one project would show
+ * up on another project's page and take its tasks. Port 0 means there is none (requests fail as not running).
  */
 function resolveBridgeConnection(): { port: number; token?: string } {
   const envPort = process.env.COMPONENT_POINTER_PORT || process.env[`${BRAND.envPrefix}_PORT`];
@@ -57,13 +69,15 @@ function resolveBridgeConnection(): { port: number; token?: string } {
   }
 
   try {
-    const session = discoverSession(process.cwd(), workspaceRoots);
+    const session = IN_PLUGIN
+      ? discoverSession(chosenProject || process.cwd(), chosenProject ? [] : workspaceRoots, { nearby: true })
+      : discoverSession(process.cwd(), workspaceRoots);
     if (session) {
       return { port: session.port, token: session.token };
     }
   } catch {}
 
-  return { port: DEFAULT_BRIDGE_PORT };
+  return { port: IN_PLUGIN ? 0 : DEFAULT_BRIDGE_PORT };
 }
 
 function getBridgePort(): number {
@@ -108,6 +122,15 @@ function isConnectionError(error: unknown): boolean {
  */
 function handleBridgeError(error: unknown) {
   const { port } = resolveBridgeConnection();
+  if (isConnectionError(error) && IN_PLUGIN) {
+    return {
+      content: [{
+        type: "text" as const,
+        text: "Error: no dev server with Agent Hover is running in this project. The agent-hover:start skill sets the project up if needed and starts it.",
+      }],
+      isError: true,
+    };
+  }
   if (isConnectionError(error)) {
     return {
       content: [
@@ -192,6 +215,9 @@ async function parseBridgeResponse(response: Response): Promise<string> {
  * @param payload - JSON-serializable body data
  * @returns Parsed response string
  */
+const NEXT_IN_PLUGIN =
+  "Then call wait_for_agent_task with timeoutSeconds 1 for the next one; when nothing is waiting, start the background listener again (agent-hover:start, step 3).";
+
 /**
  * What the agent reads after complete_agent_task: a line, not the whole task and prompt back (it already has them).
  * An error from the bridge is passed through as it is.
@@ -204,7 +230,7 @@ export function completionReply(result: string, id: string, status: string): str
   const state = task.status || status;
   const lines = [`Task ${task.id || id} marked ${state}.${files.length ? ` Files: ${files.join(", ")}.` : ""}`];
   if (state === "done") lines.push("The developer reviews it in the browser (Keep or Undo).");
-  lines.push("Call wait_for_agent_task to take the next task.");
+  lines.push(IN_PLUGIN ? NEXT_IN_PLUGIN : "Call wait_for_agent_task to take the next task.");
   return lines.join(" ");
 }
 
@@ -289,8 +315,12 @@ const LISTEN_POLL_SECONDS = 25;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Filled in when this file is bundled into the Claude Code plugin, which has no package.json next to it. */
+declare const __AGENT_HOVER_VERSION__: string | undefined;
+
 /** This package's version, from its package.json. */
 const VERSION: string = (() => {
+  if (typeof __AGENT_HOVER_VERSION__ === "string") return __AGENT_HOVER_VERSION__;
   try {
     return JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8")).version;
   } catch {
@@ -302,12 +332,21 @@ const VERSION: string = (() => {
 const INSTANCE = randomUUID();
 
 /** What the agent should do with Agent Hover. Sent once on connect (MCP server instructions). */
-export const SERVER_INSTRUCTIONS = [
+const ABOUT = [
   "Agent Hover connects you to the developer's running web app. They point at elements on the page and send change requests.",
   "Each request is a task with the exact file and line, how the element looks now, and constraints. Components listed as locked must not be changed.",
+];
+export const SERVER_INSTRUCTIONS = [
+  ...ABOUT,
   "When the user asks you to listen for Agent Hover tasks (or runs /agent-hover), call wait_for_agent_task: it waits for the next task and claims it.",
   "Make the change, then call complete_agent_task with the task id, a one-paragraph summary and filesChanged, and call wait_for_agent_task again.",
   "Keep listening until the user tells you to stop. If it returns without a task, call it again.",
+].join(" ");
+
+/** In the Claude Code plugin the skills hold the steps, and listening runs in the background so the chat stays free. */
+export const PLUGIN_INSTRUCTIONS = [
+  ...ABOUT,
+  "When the user asks to start Agent Hover or to listen, use the agent-hover:start skill. It listens in the background, so don't hold the chat with wait_for_agent_task.",
 ].join(" ");
 
 /** The listen loop as a prompt; the same text as the /agent-hover command files `agent-hover init` writes. */
@@ -338,7 +377,7 @@ const server = new Server(
       tools: {},
       prompts: {},
     },
-    instructions: SERVER_INSTRUCTIONS,
+    instructions: IN_PLUGIN ? PLUGIN_INSTRUCTIONS : SERVER_INSTRUCTIONS,
   }
 );
 
@@ -633,6 +672,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
               enum: ["compact", "standard", "deep"],
               description: "Prompt detail level. Default: standard",
             },
+            ...(IN_PLUGIN ? { project: { type: "string", description: "The app's folder, as the background listener printed it." } } : {}),
           },
         },
       },
@@ -891,6 +931,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
       }
 
       case "wait_for_agent_task": {
+        if (IN_PLUGIN && typeof args?.project === "string" && args.project) chosenProject = resolve(args.project);
+        announcePresence();
         const requested = typeof args?.timeoutSeconds === "number" ? args.timeoutSeconds : LISTEN_DEFAULT_SECONDS;
         const timeoutSeconds = Math.min(Math.max(Math.round(requested), 1), LISTEN_MAX_SECONDS);
         const claim = args?.claim !== false;
@@ -915,7 +957,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
               if (claim) await bridgeJson("POST", `/api/agent/tasks/${id}/claim`, { client: agentClientName() });
               const { prompt } = await bridgeJson<{ prompt: string }>("GET", `/api/agent/tasks/${id}?format=${encodeURIComponent(format)}`);
               const next = claim
-                ? `When finished, call complete_agent_task with id "${task.id}", a one-paragraph summary, and filesChanged. Then call wait_for_agent_task again to keep listening.`
+                ? `When finished, call complete_agent_task with id "${task.id}", a one-paragraph summary, and filesChanged.${IN_PLUGIN ? "" : " Then call wait_for_agent_task again to keep listening."}`
                 : `Call claim_agent_task with id "${task.id}" to start it.`;
               return {
                 content: [{ type: "text" as const, text: `${claim ? "Claimed" : "Received"} task ${task.id} from the browser.\n\n${prompt}\n\n---\n${next}` }],
@@ -940,7 +982,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
 
         if (bridgeError) return handleBridgeError(bridgeError);
         return {
-          content: [{ type: "text" as const, text: `No task yet (listened ${timeoutSeconds}s). Call wait_for_agent_task again to keep listening.` }],
+          content: [{ type: "text" as const, text: IN_PLUGIN && timeoutSeconds < 5 ? "Nothing is waiting. Start the background listener again to keep listening (agent-hover:start, step 3)." : `No task yet (listened ${timeoutSeconds}s). Call wait_for_agent_task again to keep listening.` }],
         };
       }
 
@@ -980,17 +1022,20 @@ async function main(): Promise<void> {
     `Agent Hover MCP server running on stdio (bridge port: ${conn.port})`
   );
   
-  // Send presence heartbeat to bridge server every 10s (P1-05 / §7.6)
+  // Presence for the page (P1-05 / §7.6): every 10 s, and within 2 s of a dev server starting or changing.
+  let sent = { port: -1, at: 0 };
   const sendHeartbeat = async () => {
     try {
       const active = resolveBridgeConnection();
+      if (!active.port) return;
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (active.token) headers['Authorization'] = `Bearer ${active.token}`;
       const presence = await fetch(`http://127.0.0.1:${active.port}/api/agent/presence`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ client: agentClientName(), version: VERSION, instance: INSTANCE }),
+        body: JSON.stringify({ client: agentClientName(), version: VERSION, instance: INSTANCE, ...(IN_PLUGIN ? { plugin: true } : {}) }),
       });
+      if (presence.ok) sent = { port: active.port, at: Date.now() };
       // Legacy heartbeat only for bridges older than presence (P1-06); sending both would list the agent twice.
       if (presence.status === 404) {
         await fetch(`http://127.0.0.1:${active.port}/api/mcp/hello`, {
@@ -1008,9 +1053,11 @@ async function main(): Promise<void> {
     refreshRoots().finally(sendHeartbeat);
   };
   server.setNotificationHandler(RootsListChangedNotificationSchema, async () => { await refreshRoots(); });
+  announcePresence = () => { sendHeartbeat(); };
   const heartbeatTimer = setInterval(() => {
-    if (server.getClientVersion()) sendHeartbeat();
-  }, 10000);
+    if (!server.getClientVersion()) return;
+    if (Date.now() - sent.at >= 10_000 || resolveBridgeConnection().port !== sent.port) sendHeartbeat();
+  }, 2000);
   heartbeatTimer.unref();
 
   // Say goodbye when the agent closes, so the page drops it at once instead of after the presence timeout.

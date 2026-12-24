@@ -131,8 +131,11 @@ const inside = (child: string, parent: string) => {
  * 3. the same in the agent's workspace folders (`roots`, which MCP clients report)
  * 4. the dev servers listed in ~/.agent-hover/bridges: one inside a workspace folder, else the newest
  * Sessions whose dev server has stopped are skipped.
+ *
+ * `nearby` leaves out "else the newest": only a dev server in this project, above it or inside it counts. For a server
+ * that runs in every folder you open (the Claude Code plugin), which must not join another project's page.
  */
-export function discoverSession(startDir: string = process.cwd(), roots: string[] = []): BridgeSession | null {
+export function discoverSession(startDir: string = process.cwd(), roots: string[] = [], opts: { nearby?: boolean } = {}): BridgeSession | null {
   const envPath = process.env[`${BRAND.envPrefix}_SESSION`];
   if (envPath && existsSync(envPath)) {
     try {
@@ -151,5 +154,7 @@ export function discoverSession(startDir: string = process.cwd(), roots: string[
     if (session) return session;
   }
   const running = listRunningSessions();
-  return running.find((s) => roots.some((r) => inside(s.projectRoot, r) || inside(r, s.projectRoot))) || running[0] || null;
+  const near = opts.nearby ? [startDir, ...roots] : roots;
+  const match = running.find((s) => near.some((r) => inside(s.projectRoot, r) || inside(r, s.projectRoot)));
+  return match || (opts.nearby ? null : running[0]) || null;
 }

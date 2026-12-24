@@ -91,7 +91,7 @@ export function setupChanges(app: OverlayApp) {
     if (!list.length) { closeSend(); return; }
     (card.querySelector('#ah-send-kind') as HTMLElement).textContent = kindLine(placed(), moving());
     const d = api.destination();
-    (card.querySelector('#ah-send-dest') as HTMLElement).innerHTML = `<span class="ah-dot${d.kind === 'agent' ? ' ok' : ''}"></span>${esc(d.kind === 'agent' ? prettyAgentName(d.client) : 'Copy prompt')}`;
+    (card.querySelector('#ah-send-dest') as HTMLElement).innerHTML = `<span class="ah-dot${d.kind === 'agent' ? (api.agentFor()?.idle ? ' warn' : ' ok') : ''}"></span>${esc(d.kind === 'agent' ? prettyAgentName(d.client) : 'Copy prompt')}`;
     rows.innerHTML = list.map((r) => `<li data-key="${esc(r.key)}">${r.thumb}<span class="where"><b>${esc(r.title)}</b><span>${esc(r.sub)}</span></span><button class="ah-ibtn" data-rm="${esc(r.key)}" aria-label="Take out ${esc(r.title)}" title="Take out">${icon('x', 12)}</button></li>`).join('');
     (card.querySelector('.send') as HTMLButtonElement).disabled = sending;
     card.hidden = false;
@@ -160,9 +160,8 @@ export function setupChanges(app: OverlayApp) {
       if (result.task) {
         if (place?.shot) api.setTaskShot?.(result.task.id, { before: place.shot.url, beforeSize: { w: place.shot.w, h: place.shot.h }, labels: ['Mock', 'Built'], scope: 'self' });
         api.trackTask(result.task, anchor);
-        const who = dest.client ? prettyAgentName(dest.client) : null;
         const what = [p && `${p} ${place!.kind}${p === 1 ? '' : 's'}`, m && `${m} animation${m === 1 ? '' : 's'}`].filter(Boolean).join(', ');
-        api.toast(who ? `Sent to ${who} · ${what}` : `Queued · no agent connected${result.copied ? ' · also copied' : ''}`, { action: 'View', onAction: () => api.openTaskCard(result.task.id) });
+        api.announceTask(result, dest.client, what);
       } else {
         api.toast(result.copied ? 'Prompt copied · paste it into any AI tool' : 'Clipboard blocked by the browser');
       }

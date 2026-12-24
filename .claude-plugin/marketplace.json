@@ -1,0 +1,12 @@
+{
+  "name": "agent-hover",
+  "description": "Agent Hover for Claude Code",
+  "owner": { "name": "Amarnadh P B" },
+  "plugins": [
+    {
+      "name": "agent-hover",
+      "source": "./claude-plugin",
+      "description": "Point at anything in your running app. Claude gets the exact file, line and styles."
+    }
+  ]
+}

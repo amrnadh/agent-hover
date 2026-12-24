@@ -50,7 +50,7 @@ test.describe('0.2 task flow', () => {
   test('a failed task needs you: badge, Try again, and no Undo when nothing changed', async ({ page, request }) => {
     const api = bridge(request);
     await openDemo(page);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     const text = `Fail on purpose ${Date.now()}`;
     await ask(page, text);
     let id = '';

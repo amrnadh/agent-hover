@@ -313,7 +313,7 @@ export function setupTalk(app: OverlayApp) {
       if (kind) kind.textContent = `${voiceOn() ? 'Talk' : 'Type'} & point${n ? ` · ${n} element${n === 1 ? '' : 's'}` : ''}`;
       const d = api.destination();
       const dest = q('#ah-talk-dest');
-      if (dest) dest.innerHTML = `<span class="ah-dot${d.kind === 'agent' ? ' ok' : ''}"></span>${esc(d.kind === 'agent' ? prettyAgentName(d.client) : 'Copy prompt')}`;
+      if (dest) dest.innerHTML = `<span class="ah-dot${d.kind === 'agent' ? (api.agentFor()?.idle ? ' warn' : ' ok') : ''}"></span>${esc(d.kind === 'agent' ? prettyAgentName(d.client) : 'Copy prompt')}`;
       const send = q<HTMLButtonElement>('[data-act=send]');
       if (send) {
         const label = d.kind === 'agent' ? `Send to ${prettyAgentName(d.client)}` : 'Copy prompt';
@@ -545,8 +545,7 @@ export function setupTalk(app: OverlayApp) {
     );
     if (result.task) {
       api.trackTask(result.task, list[0].stack[list[0].index]?.element);
-      const who = dest.client ? prettyAgentName(dest.client) : null;
-      api.toast(who ? `Sent to ${who} · ${count}` : `Queued · no agent connected${result.copied ? ' · also copied' : ''}`, { action: 'View', onAction: () => api.openTaskCard(result.task.id) });
+      api.announceTask(result, dest.client, count);
     } else {
       api.toast(result.copied ? `Copied ${count} as one prompt` : 'Clipboard blocked by the browser');
     }

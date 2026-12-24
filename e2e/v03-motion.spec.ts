@@ -57,7 +57,7 @@ test.describe('0.3 Motion', () => {
     test.setTimeout(60000);
     const api = bridge(request);
     await openDemo(page);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
 
     // Animate in the dock: the panel says what to do; nothing to play or send yet.
     await page.locator('#ah-d-motion').click();
@@ -201,7 +201,7 @@ test.describe('0.3 Motion', () => {
     test.setTimeout(60000);
     const api = bridge(request);
     await openDemo(page);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     const changes = page.locator('#ah-d-changes');
 
     // Place: the panel on the dock, then an image dropped on the page.

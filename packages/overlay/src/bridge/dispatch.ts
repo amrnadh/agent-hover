@@ -1,4 +1,6 @@
+import { listenCommand, type ConnectedAgent } from '../lib/agents.js';
 import { prettyAgentName } from '../lib/task-status.js';
+import { readPref } from '../lib/ui.js';
 import type { OverlayApp } from '../app/context.js';
 
 export interface DispatchExtra {
@@ -31,7 +33,7 @@ export interface DispatchResult {
 /** Send a prompt to the agent queue (or the clipboard). Shared by the composer, comments and batch. */
 export function setupAgentDispatch(app: OverlayApp) {
   const { BRIDGE, fetch, state, api } = app;
-  Object.assign(api, { dispatchToAgent, copyText, destination, chooseDestination });
+  Object.assign(api, { dispatchToAgent, copyText, destination, chooseDestination, agentFor, announceTask });
 
   /** 'agent:<client>' or 'copy', picked in the composer. Null means: the first connected agent, else copy. */
   let chosen: string | null = null;
@@ -46,6 +48,30 @@ export function setupAgentDispatch(app: OverlayApp) {
     if (state.delivery === 'copy' || chosen === 'copy') return { kind: 'copy' };
     if (chosen?.startsWith('agent:') && list.includes(chosen.slice(6))) return { kind: 'agent', client: chosen.slice(6) };
     return list.length ? { kind: 'agent', client: list[0] } : { kind: 'copy' };
+  }
+
+  /**
+   * The agent a task is (or would be) for, and whether it's there to take it. Without a task: where you send now.
+   * `idle` is an agent that is open but not listening, or the one a task was sent to and that has since closed.
+   */
+  function agentFor(task?: { status?: string; assignee?: string } | null): { client: string; agent?: ConnectedAgent; idle: boolean; command?: string } | null {
+    const list: ConnectedAgent[] = state.connectedAgents || [];
+    const client = task ? task.assignee || list[0]?.client : destination().client || list[0]?.client;
+    if (!client) return null;
+    const agent = list.find((a) => a.client === client);
+    // Closed: remember whether it was the plugin, so the page still names the right command.
+    const plugin = agent ? agent.plugin : client === 'claude-code' && readPref('agent-hover-claude-plugin', '') === '1';
+    return { client, agent, idle: agent ? agent.listening === false : true, command: listenCommand({ client, plugin }) };
+  }
+
+  /** The toast after sending: who has it, or that it waits. `what` counts what you sent ("2 elements"). */
+  function announceTask(result: DispatchResult, client?: string, what = '') {
+    const who = client ? prettyAgentName(client) : null;
+    const more = what ? ` · ${what}` : '';
+    const text = !who ? `Queued · no agent connected${result.copied ? ' · also copied' : ''}`
+      : agentFor({ assignee: client })?.idle ? `Waiting · ${who} isn't listening`
+      : `Sent to ${who}${more}`;
+    api.toast(text, { action: 'View', onAction: () => api.openTaskCard(result.task.id) });
   }
 
   function chooseDestination(value: string | null) {
@@ -100,7 +126,7 @@ export function setupAgentDispatch(app: OverlayApp) {
       });
       const data = await res.json();
       if (data?.task) {
-        notify(hasAgent ? `Sent to ${agentName}` : 'Queued · no agent connected · also copied');
+        notify(hasAgent ? (agentFor({ assignee })?.idle ? `Waiting · ${agentName} isn't listening` : `Sent to ${agentName}`) : 'Queued · no agent connected · also copied');
         return { task: data.task, copied };
       }
     } catch {}

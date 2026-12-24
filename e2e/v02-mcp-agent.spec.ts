@@ -128,7 +128,7 @@ test.describe('0.2 agent loop over MCP', () => {
       const instruction = `Only for Cursor ${Date.now()}`;
       await page.locator('#ah-comp-input').fill(instruction);
       await page.keyboard.press('ControlOrMeta+Enter');
-      await expect(page.locator('#ah-toast')).toContainText('Sent to Cursor');
+      await expect(page.locator('#ah-toast')).toContainText("Waiting · Cursor isn't listening");
 
       const missed: any = await claudeWaits;
       expect(missed.content[0].text).not.toContain(instruction);

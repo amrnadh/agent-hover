@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import path from 'path';
 import fs from 'fs/promises';
 import os from 'os';
@@ -447,6 +447,49 @@ describe('BridgeServer Integration Tests', () => {
     // Saved with the task, so it survives a reload of the page.
     expect((await call('GET', `/agent/tasks/${task.id}`)).data.task.review.state).toBe('followed-up');
     expect((await call('POST', '/agent/tasks/task_missing/review', { action: 'keep' })).status).toBe(404);
+  });
+
+  it('says who is listening: open but idle, waiting for tasks, and working on one', async () => {
+    server = new BridgeServer(tempDir, 41000 + Math.floor(Math.random() * 2000));
+    activePort = await server.start();
+    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${server.getToken()}` };
+    const call = async (method: string, url: string, body?: unknown, signal?: AbortSignal) =>
+      (await fetch(`http://localhost:${activePort}/api${url}`, { method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body) })).json();
+    const agent = async (client: string) => (await call('GET', '/agent/presence')).agents.find((a: any) => a.client === client);
+
+    // Open, but nobody told it to listen.
+    await call('POST', '/agent/presence', { client: 'claude-code', instance: 'a', plugin: true });
+    await call('POST', '/agent/presence', { client: 'cursor', instance: 'c' });
+    expect(await agent('claude-code')).toMatchObject({ listening: false, plugin: true });
+    expect(await agent('cursor')).not.toHaveProperty('plugin');
+
+    // A background listener waits (peek): listening, for that agent only.
+    const told = call('GET', '/agent/tasks/next?peek=1&wait=10&client=claude-code');
+    await expect.poll(async () => (await agent('claude-code')).listening).toBe(true);
+    expect((await agent('cursor')).listening).toBe(false);
+
+    // It is told about the task, which stays queued for the agent to take.
+    const { task } = await call('POST', '/agent/tasks', { instruction: 'Bigger', assignee: 'claude-code' });
+    expect((await told).task.id).toBe(task.id);
+    expect((await call('GET', `/agent/tasks/${task.id}`)).task.status).toBe('queued');
+    expect((await agent('claude-code')).listening).toBe(true);
+    expect((await call('GET', '/agent/tasks/next?client=claude-code')).task).toMatchObject({ id: task.id, status: 'delivered' });
+
+    // It took the task and nobody listens any more: a moment later the page can tell.
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 21_000);
+    expect((await agent('claude-code')).listening).toBe(false);
+    now.mockRestore();
+
+    // Another agent that never waited, but is working on a task, takes the next one too.
+    const other = (await call('POST', '/agent/tasks', { instruction: 'For Cursor', assignee: 'cursor' })).task;
+    await call('POST', `/agent/tasks/${other.id}/claim`, { client: 'cursor' });
+    expect((await agent('cursor')).listening).toBe(true);
+
+    // Closed in the middle of it, and opened again: nobody told the new session to listen.
+    await new Promise((r) => setTimeout(r, 5));
+    await call('DELETE', '/agent/presence', { instance: 'c' });
+    await call('POST', '/agent/presence', { client: 'cursor', instance: 'd' });
+    expect((await agent('cursor')).listening).toBe(false);
   });
 
   it('groups agent sessions, drops one at once when it says goodbye, and routes tasks sent to one agent', async () => {

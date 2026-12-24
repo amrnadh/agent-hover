@@ -41,7 +41,7 @@ test.describe('0.3 Place', () => {
     test.setTimeout(90000);
     const api = bridge(request);
     await openDemo(page);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     // High in the view, so the image lands clear of the panel on the dock (it would scroll the page up).
     await page.locator('#testimonial-avatar').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 200));
     await page.waitForTimeout(300);
@@ -174,7 +174,7 @@ test.describe('0.3 Place', () => {
     test.setTimeout(90000);
     const api = bridge(request);
     await openDemo(page);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     await page.locator('#customers blockquote').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 140));
     await page.waitForTimeout(300);
     await page.locator('#ah-d-place').click();
@@ -283,7 +283,7 @@ test.describe('0.3 Place', () => {
     test.setTimeout(60000);
     const api = bridge(request);
     await openDemo(page);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     await page.locator('#hero-headline').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await page.waitForTimeout(300);
     await page.locator('#ah-d-place').click();

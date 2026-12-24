@@ -57,7 +57,7 @@ test.describe('0.2 main flow', () => {
     const api = bridge(request);
     await api.cancelWaiting();
     await openDemo(page);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     await selectHost(page, '#hero-primary-cta');
     await page.locator('#ah-pill-ask').click();
     await expect(page.locator('#ah-comp-dest-label')).toHaveText('Claude Code');

@@ -66,14 +66,14 @@ Response:
   "ok": true,
   "status": "ok",
   "version": "0.2.1",
-  "api": 3,
+  "api": 4,
   "port": 9850,
   "publicDir": "public",
   "updateAvailable": null
 }
 ```
 - `version` comes from the installed Agent Hover packages (they share one version).
-- `api` is the bridge's API level. The page compares it with the level it needs and, when the bridge is older (no `api` means 1), asks you to restart the dev server. That happens after an update: the page loads the new overlay at once, while the bridge runs old code until the dev server restarts. Level 2 (0.2.1) added removing tasks and Send again. Level 3 (0.3) added Place assets and `publicDir`.
+- `api` is the bridge's API level. The page compares it with the level it needs and, when the bridge is older (no `api` means 1), asks you to restart the dev server. That happens after an update: the page loads the new overlay at once, while the bridge runs old code until the dev server restarts. Level 2 (0.2.1) added removing tasks and Send again. Level 3 (0.3) added Place assets and `publicDir`. Level 4 (0.3) added `listening` in agent presence and `peek` for background listeners.
 - `publicDir` is the folder the app serves as-is (Vite's `publicDir`, or `public` in a Next.js app), relative to the project root, or `null` when it has none. Place suggests it as the destination for an asset.
 - `updateAvailable` is `{ "current", "latest", "command", "releaseUrl" }` once the daily registry check finds a newer stable release: `command` is the install command for the project's package manager and the package it installs (`@agent-hover/vite` or `@agent-hover/next`), `releaseUrl` the GitHub release. The check uses the npm registry your npm settings name, caches its answer in `~/.agent-hover/update-check.json` for a day, and is off in CI or with `AGENT_HOVER_NO_UPDATE_CHECK=1` or `NO_UPDATE_NOTIFIER=1`. It is also sent in `state-update` WebSocket messages.
 
@@ -96,7 +96,7 @@ Response:
   "registered": true
 }
 ```
-The MCP server sends this every 10 seconds; `instance` tells two sessions of the same agent apart. An agent that hasn't been heard from for 25 seconds is dropped. When the agent closes, the MCP server says goodbye so the page drops it at once:
+The MCP server sends this every 10 seconds; from the Claude Code plugin it adds `"plugin": true`, so the page names the plugin's command. `instance` tells two sessions of the same agent apart. An agent that hasn't been heard from for 25 seconds is dropped. When the agent closes, the MCP server says goodbye so the page drops it at once:
 ```http
 DELETE /api/agent/presence
 Authorization: Bearer <token>
@@ -117,13 +117,15 @@ Response:
       "client": "claude-code",
       "version": "1.0.0",
       "sessions": 2,
-      "lastSeen": "2026-10-05T01:10:00.000Z"
+      "lastSeen": "2026-10-05T01:10:00.000Z",
+      "listening": true,
+      "plugin": true
     }
   ],
   "connected": true
 }
 ```
-Agents are grouped by `client`; `sessions` counts the instances.
+Agents are grouped by `client`; `sessions` counts the instances. `listening` says whether the agent picks up what you send without being told: it is waiting on `/api/agent/tasks/next`, did so in the last 20 seconds, is working on a task, or was told about one in the last 5 minutes (`peek`). `plugin` is there only for the Claude Code plugin.
 
 ### Create Task
 ```http
@@ -186,6 +188,8 @@ GET /api/agent/tasks/next?wait=25&client=claude-code
 Authorization: Bearer <token>
 ```
 Long-poll used by the MCP `wait_for_agent_task` tool. `client` is the asking agent: it gets tasks assigned to it or to any agent. Returns the **oldest** `queued` task at once if there is one; otherwise holds the request until a task is created or `wait` seconds pass (0–30, default 0). The returned task is marked `delivered`, so each task is handed out once. If the client disconnects while waiting, nothing is delivered.
+
+With `peek=1` the task is only shown: it stays `queued`, for the agent to take with a normal call. The Claude Code plugin's background listener uses this to wake Claude up.
 
 Response: `200 OK`
 ```json

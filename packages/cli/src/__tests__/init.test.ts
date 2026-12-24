@@ -379,3 +379,32 @@ describe('Settings › Agents', () => {
     expect(AGENT_SETUPS.map(({ id, title, command, configPath, snippet, listen }) => ({ id, title, command, configPath, snippet, listen }))).toEqual(cli);
   });
 });
+
+describe('with the Claude Code plugin', () => {
+  const app = () => fixture({ 'package.json': JSON.stringify({ dependencies: { react: '19' }, devDependencies: { vite: '7' } }), 'vite.config.ts': VITE_TS });
+
+  it('init --agent none sets up the project and no agent', async () => {
+    const dir = app();
+    const io = fakeIO();
+    const r = await run(['init', '--agent', 'none', '--yes'], dir, PLAIN, { init: io });
+    expect(r.code).toBe(0);
+    expect(io.commands).toEqual(['npm install -D @agent-hover/vite']);
+    expect(read(dir, 'vite.config.ts')).toContain('agentHover()');
+    expect(read(dir, '.gitignore')).toContain('.agent-hover');
+    expect(existsSync(path.join(dir, '.mcp.json'))).toBe(false);
+    expect(existsSync(path.join(dir, '.claude'))).toBe(false);
+    expect(r.stdout).not.toMatch(/Restart .* so/);
+  });
+
+  it('doctor counts the plugin as the connection, and notices two', async () => {
+    const dir = app();
+    const home = fixture({ '.claude/plugins/installed_plugins.json': JSON.stringify({ version: 2, plugins: { 'agent-hover@agent-hover': [{ scope: 'user' }] } }) });
+    const doctor: DoctorIO = { fetch: globalThis.fetch, home, nodeVersion: '22.1.0', isPidAlive: () => false };
+    const one = await run(['doctor'], dir, PLAIN, { doctor });
+    expect(one.stdout).toContain('✓ Claude Code plugin installed');
+    expect(one.stdout).not.toContain('MCP server not registered');
+    expect(one.stdout).not.toContain('connected twice');
+    writeFileSync(path.join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { 'agent-hover': {} } }));
+    expect((await run(['doctor'], dir, PLAIN, { doctor })).stdout).toContain('connected twice');
+  });
+});

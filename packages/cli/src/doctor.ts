@@ -26,6 +26,17 @@ export const defaultDoctorIO = (): DoctorIO => ({
   },
 });
 
+/** Whether the Agent Hover plugin is installed in Claude Code (for you, or for this project). */
+export function claudePluginInstalled(home: string): boolean {
+  const dir = process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
+  try {
+    const { plugins } = JSON.parse(readFileSync(path.join(dir, 'plugins', 'installed_plugins.json'), 'utf8'));
+    return Object.keys(plugins || {}).some((id) => id.split('@')[0] === BRAND.name);
+  } catch {
+    return false;
+  }
+}
+
 const read = (file: string) => { try { return readFileSync(file, 'utf8'); } catch { return null; } };
 
 /** Global MCP config files per agent; read only, to tell the user where the server is registered. */
@@ -55,6 +66,7 @@ export async function runChecks(root: string, io: DoctorIO): Promise<Check[]> {
   const checks: Check[] = [];
   const add = (state: CheckState, label: string, fix?: string) => checks.push({ state, label, fix });
   const p = inspectProject(root);
+  const plugin = claudePluginInstalled(io.home);
 
   const major = Number(io.nodeVersion.split('.')[0]);
   add(major >= 20 ? 'ok' : 'fail', `Node ${io.nodeVersion}`, major >= 20 ? undefined : 'Agent Hover needs Node 20 or newer.');
@@ -107,8 +119,12 @@ export async function runChecks(root: string, io: DoctorIO): Promise<Check[]> {
       if (!presence || presence.status === 401) add('fail', 'The session token was rejected', 'Restart the dev server to write a fresh session file.');
       else {
         const agents: any[] = presence.body?.agents || [];
+        const start = (viaPlugin: boolean) => (viaPlugin ? '/agent-hover:start' : '/agent-hover');
         add(agents.length ? 'ok' : 'warn', agents.length ? `Agent connected: ${agents.map((a) => a.client).join(', ')}` : 'No agent connected right now',
-          agents.length ? undefined : 'Start your agent in this project. Run /agent-hover in it (or tell it "Listen for agent-hover tasks") so it waits for what you send.');
+          agents.length ? undefined : `Start your agent in this project. Run ${start(plugin)} in it (or tell it "Listen for agent-hover tasks") so it waits for what you send.`);
+        // Bridges before 0.3 don't say who is listening.
+        if (agents.length && agents.every((a) => a.listening === false)) add('warn', 'Connected, but not listening for tasks', `Run ${start(!!agents[0].plugin)} in it, and it picks up what you send.`);
+        else if (agents.some((a) => a.listening)) add('ok', 'Listening for tasks');
       }
     }
   }
@@ -116,12 +132,17 @@ export async function runChecks(root: string, io: DoctorIO): Promise<Check[]> {
   // MCP registration, project files first, then global ones (read only).
   const projectFiles = MCP_CLIENTS.filter((c) => c.projectConfig).map((c) => [c.title, path.join(root, c.projectConfig!.file)] as [string, string]);
   const registered = [...projectFiles, ...globalConfigs(io.home)].filter(([, f]) => read(f)?.includes(BRAND.mcpServerName));
-  add(registered.length ? 'ok' : 'fail',
+  if (plugin) add('ok', 'Claude Code plugin installed');
+  else add(registered.length ? 'ok' : 'fail',
     registered.length ? `MCP server registered for ${[...new Set(registered.map(([t]) => t))].join(', ')}` : 'MCP server not registered for any agent',
     registered.length ? undefined : `${BRAND.cliName} init, or ${BRAND.cliName} mcp <agent> for the config.`);
 
+  if (plugin && read(path.join(root, '.mcp.json'))?.includes(BRAND.mcpServerName)) {
+    add('warn', 'Claude Code is connected twice: by the plugin and by .mcp.json', `Remove "${BRAND.mcpServerName}" from .mcp.json, unless someone on your team uses it without the plugin.`);
+  }
+
   const rules = MCP_CLIENTS.filter((c) => c.rulesFile).filter((c) => read(path.join(root, c.rulesFile!.file))?.includes(RULES_MARKER));
-  add(rules.length ? 'ok' : 'warn', rules.length ? `Task rules in ${[...new Set(rules.map((c) => c.rulesFile!.file))].join(', ')}` : 'No agent rules file mentions Agent Hover tasks',
+  if (!plugin || rules.length) add(rules.length ? 'ok' : 'warn', rules.length ? `Task rules in ${[...new Set(rules.map((c) => c.rulesFile!.file))].join(', ')}` : 'No agent rules file mentions Agent Hover tasks',
     rules.length ? undefined : `${BRAND.cliName} rules prints the snippet (optional; listen mode works without it).`);
 
   const ignore = read(path.join(root, '.gitignore'));

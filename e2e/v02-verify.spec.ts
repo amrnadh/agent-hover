@@ -21,7 +21,7 @@ test.describe('0.2 compare and undo', () => {
     test.setTimeout(60000);
     const api = bridge(request);
     await openDemo(page);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
 
     await selectHost(page, '#hero-primary-cta');
     await page.locator('#ah-pill-ask').click();
@@ -81,7 +81,7 @@ test.describe('0.2 compare and undo', () => {
       if (t.status === 'done' && !t.review && t.result?.filesChanged?.length) await api.post(`/agent/tasks/${t.id}/review`, { action: 'keep' });
     }
     await openDemo(page);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     const ask = async (text: string) => {
       await page.locator('#ah-comp-input').fill(text);
       await page.keyboard.press('ControlOrMeta+Enter');
@@ -147,7 +147,7 @@ test.describe('0.2 compare and undo', () => {
     const api = bridge(request);
     await api.post('/agent/tasks/remove', { finished: true });
     await openDemo(page);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     const send = async (text: string) => {
       await selectHost(page, '#hero-primary-cta');
       await page.locator('#ah-pill-ask').click();

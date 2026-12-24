@@ -11,7 +11,11 @@ import { inspectProject } from './project.js';
 import { askChecklist, askConfirm, type Choice } from './prompt.js';
 import { COLOR, PLAIN, renderClient, renderClientList, renderHelp, renderOverview, renderRules, type Style } from './render.js';
 
+/** Filled in when the CLI is bundled into the Claude Code plugin, which has no package.json next to it. */
+declare const __AGENT_HOVER_VERSION__: string | undefined;
+
 function version(): string {
+  if (typeof __AGENT_HOVER_VERSION__ === 'string') return __AGENT_HOVER_VERSION__;
   const pkgPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'package.json');
   return JSON.parse(readFileSync(pkgPath, 'utf8')).version;
 }

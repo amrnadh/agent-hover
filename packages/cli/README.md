@@ -31,6 +31,7 @@ npx agent-hover init --agent claude,cursor --yes
 | Flag | |
 |------|--|
 | `--agent claude,cursor` | Agents to connect. Default: the ones the project already uses (`CLAUDE.md`, `.cursor/`, `AGENTS.md`…), otherwise Claude Code |
+| `--agent none` | Set up the project only, no agent. The Claude Code plugin uses this: it connects by itself |
 | `--dry-run` | Show the changes without making them |
 | `--yes` | Apply without asking (needed in scripts, where there is no terminal to ask) |
 | `--no-install` | Skip installing the package |
@@ -67,7 +68,7 @@ After `init`:
 npx agent-hover doctor
 ```
 
-Checks, in order: Node version, Vite config or Next.js app, React, `@agent-hover/vite` (or `@agent-hover/next`) installed and added to the app, the dev server (running, reachable, same version as installed), the session token, connected agents, MCP registration (project and global configs, read only), the rules note, `.gitignore`, and git (needed for Undo). Exits with code 1 when something needs fixing. Run it with the dev server running to check the agent connection too.
+Checks, in order: Node version, Vite config or Next.js app, React, `@agent-hover/vite` (or `@agent-hover/next`) installed and added to the app, the dev server (running, reachable, same version as installed), the session token, connected agents and whether one is listening, the Claude Code plugin or MCP registration (project and global configs, read only), the rules note, `.gitignore`, and git (needed for Undo). Exits with code 1 when something needs fixing. Run it with the dev server running to check the agent connection too.
 
 ## Updating
 

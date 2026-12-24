@@ -51,7 +51,7 @@ const check = (ok, what) => { if (!ok) throw new Error(`expected: ${what}`); con
 // The same React, Vite and Next.js ranges the demos use.
 const demoPkg = JSON.parse(readFileSync(path.join(root, next ? 'demo-next' : 'demo', 'package.json'), 'utf8'));
 const range = (pkg) => demoPkg.dependencies?.[pkg] || demoPkg.devDependencies?.[pkg];
-const devPort = next ? '5198' : '5199';
+const devPort = process.env.AH_SMOKE_PORT || (next ? '5198' : '5199');
 
 let devServer = null;
 try {

@@ -29,6 +29,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run pack:check
+      # The committed Claude Code plugin is what people install: it must match the source.
+      - if: matrix.os == 'ubuntu-latest' && matrix.node == 22
+        run: npm run plugin:build -- --check
 
   smoke:
     name: Fresh project · ${{ matrix.app }} · ${{ matrix.os }}

@@ -77,6 +77,7 @@ describe('task status text', () => {
   it('follows the §7.9 status mapping', () => {
     expect(describeTaskStatus({ status: 'queued' }, 'cursor').text).toBe('Sent to Cursor');
     expect(describeTaskStatus({ status: 'queued' }, null).text).toBe('Queued · no agent connected');
+    expect(describeTaskStatus({ status: 'queued', assignee: 'claude-code' }, null, true).text).toBe('Waiting for Claude Code');
     expect(describeTaskStatus({ status: 'delivered' }, 'claude-code').text).toBe('Seen by Claude Code');
     expect(describeTaskStatus({ status: 'in_progress', claimedBy: 'codex' })).toEqual({ text: 'Codex is working…', tone: 'working' });
     expect(describeTaskStatus({ status: 'done', result: { filesChanged: ['a', 'b'], summary: 'Bigger CTA' } })).toEqual({
