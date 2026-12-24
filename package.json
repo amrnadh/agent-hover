@@ -22,6 +22,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "plugin:build": "node scripts/build-plugin.mjs",
     "sync:license": "node scripts/repo-tasks.mjs sync-license",
     "clean": "node scripts/repo-tasks.mjs clean",
     "typecheck": "node scripts/typecheck.mjs",
@@ -48,6 +49,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "^1.63.0",
+    "esbuild": "0.25.12",
     "vitest": "^2.1.8"
   },
   "engines": {

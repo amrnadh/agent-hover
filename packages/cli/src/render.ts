@@ -129,6 +129,7 @@ export function renderHelp(version: string, s: Style): string {
     `  ${BRAND.cliName}               setup steps, checked against this project`,
     `  ${BRAND.cliName} init          set it up: install, Vite or Next.js config, agent MCP config, .gitignore`,
     `      --agent claude,cursor   which agents to connect (default: detected, else Claude Code)`,
+    `      --agent none            the project only (the Claude Code plugin connects itself)`,
     `      --dry-run               show the changes without making them`,
     `      --yes                   apply without asking`,
     `      --no-install            skip installing the package`,

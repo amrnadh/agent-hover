@@ -256,12 +256,15 @@ export async function runInit(root: string, opts: InitOptions, io: InitIO, s: St
       ids = answer ? answer.split(/[\s,]+/).filter(Boolean) : fallback;
     }
   }
-  if (!ids.length) ids = ['claude'];
+  // The Claude Code plugin brings its own connection and commands: set up the project only.
+  const projectOnly = ids.length === 1 && ids[0] === 'none';
+  if (projectOnly) ids = [];
+  else if (!ids.length) ids = ['claude'];
   const agents: McpClient[] = [];
   for (const id of ids) {
     const c = findClient(id);
     if (!c) {
-      io.out(`  Unknown agent "${id}". Use one of: ${MCP_CLIENTS.map((x) => x.id).join(', ')}\n`);
+      io.out(`  Unknown agent "${id}". Use one of: ${MCP_CLIENTS.map((x) => x.id).join(', ')}, or none to set up the project only\n`);
       return 1;
     }
     if (!agents.includes(c)) agents.push(c);
@@ -314,6 +317,11 @@ export async function runInit(root: string, opts: InitOptions, io: InitIO, s: St
       applyWrite(step.write);
       io.out(`  ${s.ok('✓')} ${step.agent ? step.agent + ': ' : ''}${step.title}${step.write.backup ? s.dim(` (backup: ${path.basename(step.write.file)}.bak)`) : ''}\n`);
     }
+  }
+
+  if (projectOnly) {
+    io.out(`\n  ${s.bold('Next')}\n  Start your dev server and open the app. If it was already running, restart it.\n\n`);
+    return failed ? 1 : 0;
   }
 
   const titles = agents.map((a) => a.title);

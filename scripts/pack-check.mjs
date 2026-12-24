@@ -42,6 +42,9 @@ for (const dir of PACKAGES) {
   console.log(`${pkg.name.padEnd(22)} ${pkg.version}  ${String(files.length).padStart(3)} files  ${(info.size / 1024).toFixed(0).padStart(4)} kB`);
 }
 
+// Inlined into the app's HTML, so it must read the same whatever encoding the page declares.
+if (/[^\x00-\x7f]/.test(readFileSync(path.join(root, 'packages/overlay/dist/overlay.iife.js'), 'utf8'))) problems.push('@agent-hover/overlay: overlay.iife.js has characters outside ASCII');
+
 if (problems.length) {
   console.error('\n' + problems.map((p) => '✗ ' + p).join('\n'));
   process.exit(1);
