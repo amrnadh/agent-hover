@@ -50,6 +50,10 @@ describe('finding the running dev server', () => {
     expect(discoverSession(elsewhere, [a])?.token).toBe('tok-a');
     // Started elsewhere, nothing reported: the newest running dev server.
     expect(discoverSession(elsewhere)?.token).toBe('tok-b');
+    // Only this project's own (the Claude Code plugin): in it, above it or inside it, never another project's.
+    expect(discoverSession(elsewhere, [], { nearby: true })).toBeNull();
+    expect(discoverSession(path.join(a, 'src'), [], { nearby: true })?.token).toBe('tok-a');
+    expect(discoverSession(work, [], { nearby: true })?.token).toBe('tok-b');
     // A dev server that has stopped is skipped.
     await writeSessionFile(session(path.join(work, 'gone'), '2026-10-28T11:00:00Z', 999999));
     expect(discoverSession(elsewhere)?.token).toBe('tok-b');

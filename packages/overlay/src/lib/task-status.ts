@@ -47,13 +47,15 @@ export interface TaskLike {
 }
 
 /**
- * Status line for a task (spec §7.9). `agent` is the connected agent, used before a task is claimed.
+ * Status line for a task (spec §7.9). `agent` is the connected agent, used before a task is claimed; `idle` means it
+ * isn't listening (or is closed), so nothing happens until you tell it to start.
  * Delivery outcomes without a task ("copied", "queued without agent") are rendered by the caller.
  */
-export function describeTaskStatus(task: TaskLike, agent?: string | null): StatusView {
+export function describeTaskStatus(task: TaskLike, agent?: string | null, idle = false): StatusView {
   const who = prettyAgentName(task.claimedBy || task.assignee || agent);
   switch (task.status) {
     case 'queued':
+      if (idle) return { text: `Waiting for ${who}`, tone: 'neutral', hint: `${who} isn't listening` };
       return agent ? { text: `Sent to ${who}`, tone: 'neutral' } : { text: 'Queued · no agent connected', tone: 'neutral' };
     case 'delivered':
       return { text: `Seen by ${who}`, tone: 'neutral' };

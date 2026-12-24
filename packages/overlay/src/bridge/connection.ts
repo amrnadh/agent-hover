@@ -1,5 +1,7 @@
 import { readPref, writePref } from '../lib/ui.js';
 import { bridgeError, bridgeIsOutdated } from '../lib/bridge-api.js';
+import type { ConnectedAgent } from '../lib/agents.js';
+import { prettyAgentName } from '../lib/task-status.js';
 import type { OverlayApp } from '../app/context.js';
 
 /**
@@ -26,13 +28,30 @@ export function setupBridgeConnection(app: OverlayApp) {
   function setBridgeConnected(connected: boolean) {
     if (state.isBridgeConnected === connected) return;
     state.isBridgeConnected = connected;
-    if (!connected) state.connectedAgents = [];
+    if (!connected) { state.connectedAgents = []; shown = ''; }
     presenceChanged();
   }
 
-  function setConnectedAgents(agents: any[]) {
-    state.connectedAgents = Array.isArray(agents) ? agents : [];
+  /** Agents last reported as listening; null until the first report, which is how things were when you opened the page. */
+  let listening: string[] | null = null;
+  let shown = '';
+
+  function setConnectedAgents(agents: ConnectedAgent[]) {
+    const list = Array.isArray(agents) ? agents : [];
+    // One that is listening comes first: what you send goes there unless you pick another.
+    state.connectedAgents = [...list].sort((a, b) => Number(b.listening !== false) - Number(a.listening !== false));
+    const claude = list.find((a) => a.client === 'claude-code');
+    if (claude) writePref('agent-hover-claude-plugin', claude.plugin ? '1' : '0');
+
+    const now = list.filter((a) => a.listening).map((a) => a.client);
+    const started = listening && now.find((c) => !listening!.includes(c));
+    listening = now;
+    // Polled every few seconds too: redraw only when something you can see changed.
+    const next = JSON.stringify(state.connectedAgents.map((a: ConnectedAgent) => [a.client, a.sessions, a.listening, a.plugin]));
+    if (next === shown && !started) return;
+    shown = next;
     presenceChanged();
+    if (started) api.toast?.(`${prettyAgentName(started)} is listening`);
   }
 
   /** A newer @agent-hover/vite is on npm (the bridge checks once a day). Shown in the dock popover and

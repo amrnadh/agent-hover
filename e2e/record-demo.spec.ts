@@ -144,7 +144,7 @@ async function agent(page: Page, api: Api, find: (task: any) => boolean, work: (
 async function startScene(page: Page, api: Api, scrollTo?: (page: Page) => Promise<void>) {
   await showCursor(page);
   await openDemo(page);
-  await api.post('/agent/presence', { client: 'claude-code' });
+  await api.listen();
   if (scrollTo) await scrollTo(page);
   await page.mouse.move(1000, 560);
   await pause(page, 400);

@@ -24,7 +24,7 @@ test.describe('0.2 voice', () => {
   test('the mic in Ask fills the text box from speech, after saying once where audio goes', async ({ page, request }) => {
     await fakeSpeech(page);
     await openDemo(page);
-    await bridge(request).post('/agent/presence', { client: 'claude-code' });
+    await bridge(request).listen();
     await selectHost(page, '#hero-primary-cta');
     await page.locator('#ah-pill-ask').click();
     const mic = page.locator('#ah-comp-mic');

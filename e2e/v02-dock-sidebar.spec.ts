@@ -23,14 +23,14 @@ test.describe('0.2 dock', () => {
 
   test('status dot and connection popover follow agent presence', async ({ page, request }) => {
     await openDemo(page);
-    await bridge(request).post('/agent/presence', { client: 'cursor' });
+    await bridge(request).listen('cursor');
     await expect(page.locator('#ah-d-mark-dot')).toHaveClass(/ok/);
     await page.locator('#ah-d-mark').click();
     await expect(page.locator('#ah-conn')).toContainText('Cursor');
     await page.locator('#ah-conn [data-act=agents]').click();
     const agents = page.locator('#ah-set-agents');
     await expect(agents).toBeVisible();
-    await expect(agents.locator('.ah-agent', { hasText: 'Cursor' })).toContainText('/agent-hover to listen');
+    await expect(agents.locator('.ah-agent', { hasText: 'Cursor' })).toContainText('listening');
     // Connecting another one: three steps, in that agent's own words.
     await agents.locator('.ah-setup > summary').click();
     await agents.locator('[data-agent=codex]').click();

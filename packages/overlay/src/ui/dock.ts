@@ -1,5 +1,6 @@
 import { anchorTo, esc, readPref, writePref } from '../lib/ui.js';
 import { prettyAgentName } from '../lib/task-status.js';
+import { copyListen, listenRow } from './listen-row.js';
 import type { OverlayApp } from '../app/context.js';
 
 const POS_KEY = 'agent_hover_dock_pos_v2';
@@ -33,11 +34,12 @@ export function setupDock(app: OverlayApp) {
   function renderDock() {
     const agents = state.connectedAgents || [];
     const online = !!state.isBridgeConnected;
-    const dotClass = 'ah-dot ' + (state.bridgeOutdated ? 'warn' : agents.length ? 'ok' : online ? 'warn' : '');
+    const to = agents.length ? api.agentFor() : null;
+    const dotClass = 'ah-dot ' + (state.bridgeOutdated ? 'warn' : to ? (to.idle ? 'warn' : 'ok') : online ? 'warn' : '');
     $('ah-d-mark-dot').className = dotClass;
     $('ah-dock-min-dot').className = dotClass;
-    $('ah-d-mark').dataset.tip = state.bridgeOutdated ? 'Agent Hover · restart your dev server to finish updating' : agents.length
-      ? `Agent Hover · ${prettyAgentName(agents[0].client)} connected`
+    $('ah-d-mark').dataset.tip = state.bridgeOutdated ? 'Agent Hover · restart your dev server to finish updating' : to
+      ? `Agent Hover · ${prettyAgentName(to.client)} ${to.idle ? "isn't listening" : to.agent?.listening ? 'is listening' : 'connected'}`
       : online ? 'Agent Hover · no agent connected' : 'Agent Hover · dev server offline';
     pressed('ah-d-inspect', state.mode === 'inspect');
     pressed('ah-d-comment', state.mode === 'comment');
@@ -95,9 +97,16 @@ export function setupDock(app: OverlayApp) {
 
   function renderConn() {
     const agents = state.connectedAgents || [];
-    conn.innerHTML = agents.length
-      ? `${agents.map((a: any) => `<div class="row"><span class="ah-dot ok"></span><b>${esc(prettyAgentName(a.client))}</b><span class="ah-muted" style="margin-left:auto;font-size:12px">${a.sessions > 1 ? `${a.sessions} sessions` : 'connected'}</span></div>`).join('')}
-         <p>Tasks you send go to ${esc(prettyAgentName(api.destination?.().client || agents[0].client))}${agents.length > 1 ? ' (pick another in Ask)' : ''}. Tip: run <b>/agent-hover</b> in your agent, or tell it "Listen for agent-hover tasks", and it picks up each one. Bridge on port ${port}.</p>
+    const to = agents.length ? api.agentFor() : null;
+    const who = to ? esc(prettyAgentName(to.client)) : '';
+    const others = agents.filter((a: any) => a.client !== to?.client);
+    const waiting = to?.idle ? api.taskList().filter((t: any) => t.status === 'queued' && (!t.assignee || t.assignee === to.client)).length : 0;
+    conn.innerHTML = to
+      ? `<div class="row"><span class="ah-dot ${to.idle ? 'warn' : 'ok'}"></span><b>${who} ${to.idle ? "isn't listening" : to.agent?.listening ? 'is listening' : 'connected'}</b></div>
+         ${to.idle
+           ? `<p>${waiting ? `${waiting} task${waiting === 1 ? ' is' : 's are'} waiting. ` : ''}${to.command ? 'Type this' : 'Say this'} in ${who} and it picks ${waiting === 1 ? 'it' : waiting ? 'them' : 'up what you send'}${waiting ? ' up' : ''}.</p>${listenRow(to.command)}`
+           : `<p>Click anything and say what to change. ${who} picks it up.</p>`}
+         ${others.length ? `<p>Also here: ${others.map((a: any) => esc(prettyAgentName(a.client)) + (a.listening ? ' (listening)' : '')).join(', ')}. Pick who gets it in Ask.</p>` : ''}
          <button class="ah-tbtn outline" data-act="agents">Manage agents</button>`
       : state.isBridgeConnected
         ? `<div class="row"><span class="ah-dot warn"></span><b>No agent connected</b></div>
@@ -111,12 +120,15 @@ export function setupDock(app: OverlayApp) {
     if (up) conn.innerHTML += `<hr><div class="row"><span class="ah-dot"></span><b>Update available</b><span class="ah-muted" style="margin-left:auto;font-size:12px">${esc(up.current)} → ${esc(up.latest)}</span></div>
          <button class="ah-tbtn outline" data-act="about">How to update</button>`;
   }
-  conn.onclick = (e) => {
+  conn.onclick = async (e) => {
+    const copy = (e.target as Element).closest('[data-listen]') as HTMLElement | null;
+    if (copy) { await copyListen(api, copy); return; }
     if ((e.target as Element).closest('[data-act=agents]')) { conn.hidden = true; api.openSettings('agents'); }
     if ((e.target as Element).closest('[data-act=about]')) { conn.hidden = true; api.openSettings('about'); }
   };
 
   function openNear(panel: HTMLElement, btn: HTMLElement) {
+    tip.hidden = true;
     const r = btn.getBoundingClientRect();
     anchorTo(panel, { left: r.left + r.width / 2 - panel.offsetWidth / 2, top: r.top, width: panel.offsetWidth, height: r.height }, { right: 0, bottom: 0 }, 10);
   }
@@ -134,7 +146,9 @@ export function setupDock(app: OverlayApp) {
   dock.addEventListener('mouseover', (e) => {
     const b = (e.target as Element).closest('[data-tip]') as HTMLElement | null;
     if (tipTimer) clearTimeout(tipTimer);
-    if (!b || dragging) { tip.hidden = true; return; }
+    // A button whose panel is open doesn't need its name too.
+    const opened = (b === $('ah-d-mark') && !conn.hidden) || (b === $('ah-d-more') && !menu.hidden);
+    if (!b || dragging || opened) { tip.hidden = true; return; }
     tipTimer = setTimeout(() => {
       tip.innerHTML = esc(b.dataset.tip) + (b.dataset.key ? `<kbd>${esc(b.dataset.key)}</kbd>` : '');
       tip.hidden = false;

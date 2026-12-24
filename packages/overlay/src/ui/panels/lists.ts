@@ -3,6 +3,7 @@ import { icon } from '../../lib/icon.js';
 import { describeTaskStatus, prettyAgentName } from '../../lib/task-status.js';
 import { needsReview, reviewText } from '../../lib/review.js';
 import { glyph, taskGlyph } from '../../lib/glyph.js';
+import { copyListen, listenRow } from '../listen-row.js';
 import type { OverlayApp } from '../../app/context.js';
 
 /** Tasks, Comments and Batch tabs. */
@@ -21,11 +22,15 @@ export function setupListPanels(app: OverlayApp) {
   api.registerPanel('tasks', {
     render(body: HTMLElement) {
       const tasks: any[] = api.taskList();
-      const agent = state.connectedAgents?.[0]?.client;
+      const to = state.connectedAgents?.length ? api.agentFor() : null;
       if (!tasks.length) {
         body.innerHTML = `<div class="ah-empty"><b>No tasks yet</b><p>Select an element, choose Ask, and describe the change. Tasks you send show up here with live status.</p>
-          ${agent ? `<p>Sending to <b>${esc(prettyAgentName(agent))}</b>. Run /agent-hover in it (or say “Listen for agent-hover tasks”) and it picks up each task.</p>` : '<p>No agent connected, so prompts go to your clipboard.</p><button class="ah-tbtn primary" data-act="connect">Connect an agent</button>'}</div>`;
-        body.onclick = (e) => { if ((e.target as Element).closest('[data-act=connect]')) api.openSettings('agents'); };
+          ${to ? (to.idle ? `<p><b>${esc(prettyAgentName(to.client))}</b> isn't listening. ${to.command ? 'Type' : 'Say'} this in it, and it picks up what you send.</p>${listenRow(to.command)}` : `<p>Sending to <b>${esc(prettyAgentName(to.client))}</b>.</p>`) : '<p>No agent connected, so prompts go to your clipboard.</p><button class="ah-tbtn primary" data-act="connect">Connect an agent</button>'}</div>`;
+        body.onclick = (e) => {
+          const copy = (e.target as Element).closest('[data-listen]') as HTMLElement | null;
+          if (copy) copyListen(api, copy);
+          if ((e.target as Element).closest('[data-act=connect]')) api.openSettings('agents');
+        };
         return;
       }
       const needs = tasks.filter((t) => api.needsYou(t));
@@ -33,7 +38,8 @@ export function setupListPanels(app: OverlayApp) {
       const history = tasks.filter((t) => !api.needsYou(t) && !api.isTaskActive(t));
       const clearable = history.filter((t) => !needsReview(t)).length;
       const row = (t: any, compact = false) => {
-        const view = describeTaskStatus(t, agent);
+        const at = api.agentFor(t);
+        const view = describeTaskStatus(t, at?.client, at?.idle);
         const files: string[] = t.result?.filesChanged || [];
         const status = t.review ? `${view.text} · ${reviewText(t)}` : view.text;
         const open = expanded === t.id;

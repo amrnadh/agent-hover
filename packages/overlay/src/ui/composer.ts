@@ -103,7 +103,7 @@ export function setupComposer(app: OverlayApp) {
   function renderDest() {
     const d = destination();
     destLabel.textContent = d.kind === 'agent' ? prettyAgentName(d.client) : 'Copy prompt';
-    destDot.className = 'ah-dot' + (d.kind === 'agent' ? ' ok' : '');
+    destDot.className = 'ah-dot' + (d.kind === 'agent' ? (api.agentFor()?.idle ? ' warn' : ' ok') : '');
     sendLabel.textContent = d.kind === 'agent' ? 'Send' : 'Copy';
     sendBtn.title = `${d.kind === 'agent' ? 'Send' : 'Copy'} (${kbd.textContent})`;
     sendBtn.setAttribute('aria-label', d.kind === 'agent' ? `Send to ${prettyAgentName(d.client)}` : 'Copy prompt');
@@ -213,8 +213,7 @@ export function setupComposer(app: OverlayApp) {
       closeComposer(false);
       if (result.task) {
         api.trackTask(result.task, target?.element);
-        const who = dest.client ? prettyAgentName(dest.client) : null;
-        api.toast(who ? `Sent to ${who}` : `Queued · no agent connected${result.copied ? ' · also copied' : ''}`, { action: 'View', onAction: () => api.openTaskCard(result.task.id) });
+        api.announceTask(result, dest.client);
       } else {
         api.toast(result.copied ? 'Prompt copied · paste it into any AI tool' : 'Clipboard blocked by the browser');
       }

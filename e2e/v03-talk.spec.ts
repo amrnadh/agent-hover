@@ -64,7 +64,7 @@ test.describe('0.3 Talk & point', () => {
     await openDemo(page);
     await consented(page);
     const api = bridge(request);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     await startInspect(page);
     await restPointer(page);
 
@@ -207,7 +207,7 @@ test.describe('0.3 Talk & point', () => {
     await openDemo(page);
     await consented(page);
     const api = bridge(request);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     await selectHost(page, '#hero-primary-cta');
     await page.locator('#ah-pill-ask').click();
     await page.locator('#ah-comp-mic').click();
@@ -273,7 +273,7 @@ test.describe('0.3 Talk & point', () => {
     });
     await openDemo(page);
     const api = bridge(request);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     await startInspect(page);
     await restPointer(page);
     await page.keyboard.press(' ');

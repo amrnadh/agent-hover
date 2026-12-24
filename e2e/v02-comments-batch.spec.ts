@@ -105,7 +105,7 @@ test.describe('0.2 batch', () => {
   test('B collects elements with numbered badges; Send creates one task with roles', async ({ page, request }) => {
     const api = bridge(request);
     await openDemo(page);
-    await api.post('/agent/presence', { client: 'claude-code' });
+    await api.listen();
     await selectHost(page, '#hero-primary-cta');
     await page.keyboard.press('b');
     await clickHost(page, '#hero-badge');

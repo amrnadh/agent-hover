@@ -4,6 +4,7 @@ import { icon } from '../lib/icon.js';
 import { describeTaskStatus, prettyAgentName } from '../lib/task-status.js';
 import { glyph, taskGlyph } from '../lib/glyph.js';
 import { lockedChanges, needsReview, REVIEW_TTL_MS, reviewText } from '../lib/review.js';
+import { copyListen, listenRow } from './listen-row.js';
 import type { OverlayApp } from '../app/context.js';
 
 const ACTIVE = new Set(['queued', 'delivered', 'in_progress']);
@@ -148,8 +149,9 @@ export function setupTasks(app: OverlayApp) {
       onTasksRemoved(data.removed || []);
       trackTask(data.task, el);
       if (wasOpen) openTaskCard(data.task.id);
-      const who = state.connectedAgents?.length ? prettyAgentName(data.task.assignee || state.connectedAgents[0].client) : null;
-      api.toast(who ? `Sent again to ${who}` : 'Queued again · no agent connected yet');
+      const to = state.connectedAgents?.length ? api.agentFor(data.task) : null;
+      const who = to && prettyAgentName(to.client);
+      api.toast(who ? (to.idle ? `Waiting · ${who} isn't listening` : `Sent again to ${who}`) : 'Queued again · no agent connected yet');
     } catch (err: any) {
       api.toast(err.message);
     }
@@ -332,7 +334,8 @@ export function setupTasks(app: OverlayApp) {
       }
       m.style.left = left + 'px';
       m.style.top = top + 'px';
-      const view = describeTaskStatus(task, state.connectedAgents?.[0]?.client);
+      const to = api.agentFor(task);
+      const view = describeTaskStatus(task, to?.client, to?.idle);
       const extra = [review ? 'waiting for your review' : '', locked ? 'changed a locked component' : ''].filter(Boolean).join(' · ');
       m.setAttribute('aria-label', `Task: ${task.instruction || taskLabel(task)}. ${view.text}${extra ? ', ' + extra : ''}`);
       // Hover says what the marker is about before you open it.
@@ -345,12 +348,14 @@ export function setupTasks(app: OverlayApp) {
         : locked ? icon('lock', 13)
         : task.status === 'done' ? icon('check', 14)
         : task.status === 'failed' ? icon('alert', 14)
-        : '<span class="ah-dot pulse"></span>';
+        : `<span class="ah-dot${task.status === 'queued' && to?.idle ? '' : ' pulse'}"></span>`;
       m.onclick = (e) => { e.stopPropagation(); openTaskCard(task.id); };
       markersLayer.appendChild(m);
     }
   }
   api.onLayout(renderMarkers);
+  // Someone started or stopped listening: waiting tasks read differently.
+  shadow.addEventListener('ah-presence-changed', () => { renderMarkers(); if (openId) renderCard(); if (state.side?.open && state.side.tab === 'tasks') api.renderSidebar?.(); });
 
   // ---------- task card ----------
   function openTaskCard(id: string) {
@@ -372,11 +377,14 @@ export function setupTasks(app: OverlayApp) {
   function renderCard() {
     const t = openId ? state.tasks.get(openId) : null;
     if (!t) { closeTaskCard(); return; }
-    const view = describeTaskStatus(t, state.connectedAgents?.[0]?.client);
+    const to = api.agentFor(t);
+    const view = describeTaskStatus(t, to?.client, to?.idle);
+    // Sent to an agent that isn't there to take it: say what to do instead of "Sent".
+    const stuck = t.status === 'queued' && to?.idle;
     const files: string[] = t.result?.filesChanged || [];
     // A change gets a last step: waiting for your review, then what you decided.
     const reviewable = t.status === 'done' && (files.length > 0 || !!t.review);
-    const steps = ['Sent', 'Seen', 'Working', 'Done', ...(reviewable ? [t.review ? reviewText(t) : 'Your review'] : [])];
+    const steps = [stuck ? 'Waiting' : 'Sent', 'Seen', 'Working', 'Done', ...(reviewable ? [t.review ? reviewText(t) : 'Your review'] : [])];
     // A change waiting for you is on its last step: your review.
     const reached = t.status === 'queued' ? 0 : t.status === 'delivered' ? 1 : t.status === 'in_progress' ? 2 : t.status === 'done' ? (reviewable ? 4 : 3) : -1;
     const locked = lockedFor(t);
@@ -410,7 +418,8 @@ export function setupTasks(app: OverlayApp) {
       <div class="title">${esc(t.instruction || taskLabel(t))}</div>
       <div class="sub"><button class="ah-elchip" data-act="open-target" title="${t.target?.file ? 'Open in editor' : ''}"><b>${esc(taskLabel(t))}</b>${at ? `<span>${esc(at)}</span>` : ''}</button></div>
       ${track}
-      ${t.status === 'expired' ? `<p class="ah-note">No agent took this within 30 minutes. Run <code>/agent-hover</code> in your agent, then send it again, or copy the prompt into any AI tool.</p>` : ''}
+      ${stuck ? `<p class="ah-note">${esc(prettyAgentName(to.client))} ${to.agent ? `isn't listening. ${to.command ? 'Type' : 'Say'} this in it, and it picks this up.` : `is closed. Open it in this project and ${to.command ? 'type' : 'say'} this.`}</p>${listenRow(to.command)}` : ''}
+      ${t.status === 'expired' ? `<p class="ah-note">No agent took this within 30 minutes. ${to?.command ? `Run <code>${esc(to.command)}</code> in ${esc(prettyAgentName(to.client))}` : 'Tell your agent to listen for agent-hover tasks'}, then send it again, or copy the prompt into any AI tool.</p>` : ''}
       ${said}
       ${locked.length && t.review?.state !== 'undone' ? `<div class="ah-lockwarn">${icon('lock', 14)}<span>Changed ${locked.map((c) => `<b>&lt;${esc(c)} /&gt;</b>`).join(', ')}, which ${locked.length === 1 ? 'is' : 'are'} locked. Undo it, or unlock it if you meant to allow this.</span></div>` : ''}
       ${files.length ? `<div class="ah-files">${files.map((f) => `<button data-file="${esc(f)}" title="Open in editor">${icon('file', 13)}<span>${esc(f)}</span></button>`).join('')}</div>` : ''}
@@ -482,6 +491,8 @@ export function setupTasks(app: OverlayApp) {
     if (act === 'remove-ask') { confirmRemove = openId; renderCard(); return; }
     if (act === 'remove' || act === 'remove-confirm') { removeTasks([openId]); return; }
     if (menuOpen && act !== 'compare' && act !== 'undo') menuOpen = false;
+    const copy = (e.target as Element).closest('[data-listen]') as HTMLElement | null;
+    if (copy) { copyListen(api, copy); return; }
     if (act === 'close') closeTaskCard();
     if (act === 'open-target' && t?.target?.file) { api.openInEditor({ file: t.target.file, line: t.target.lineStart || 1 }); return; }
     if (act === 'cancel') cancelTask(openId);

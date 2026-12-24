@@ -9,7 +9,7 @@ import { bridge, clickHost, openDemo, startInspect } from './helpers/overlay';
 test('the exact file and line of an element on React 19, for a component without its own file', async ({ page, request }) => {
   const api = bridge(request);
   await openDemo(page);
-  await api.post('/agent/presence', { client: 'claude-code' });
+  await api.listen();
   const target = page.locator('#features').getByText('INV-0148');
   await target.scrollIntoViewIfNeeded();
   await startInspect(page);
@@ -33,7 +33,7 @@ test('the exact file and line of an element on React 19, for a component without
 test('an element drawn by a shared UI block points to where the block is used', async ({ page, request }) => {
   const api = bridge(request);
   await openDemo(page);
-  await api.post('/agent/presence', { client: 'claude-code' });
+  await api.listen();
   // "Book a demo" is a <button> written inside ui/button.tsx; what you want to change is the <Button> in Hero.tsx.
   await startInspect(page);
   await clickHost(page, '#hero-primary-cta');
@@ -56,7 +56,7 @@ test('an element drawn by a shared UI block points to where the block is used', 
 test('the prompt names the components drawn inside the element, with their own files', async ({ page, request }) => {
   const api = bridge(request);
   await openDemo(page);
-  await api.post('/agent/presence', { client: 'claude-code' });
+  await api.listen();
   // “on time” is a span with the <Squiggle /> underline inside it, which lives in ui/Squiggle.tsx.
   await startInspect(page);
   await clickHost(page, '#hero-headline span.relative', { fx: 0.3, fy: 0.4 });
