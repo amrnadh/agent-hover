@@ -24,12 +24,10 @@ import {
   writeSessionFile,
   removeSessionFile,
   removeSessionFileSync,
-  BRAND,
 } from '@agent-hover/core';
 import type {
   PinEntry,
   PinSet,
-  ComponentContext,
   ContextLevel,
   FreezeEntry,
   ComputedStyleInfo,
@@ -111,7 +109,6 @@ export class BridgeServer {
   private wss: WebSocketServer | null = null;
   private projectRoot: string;
   private port: number;
-  private initialPort: number;
   private token: string;
   private startedAt: string = '';
   private taskStore: TaskStore;
@@ -167,7 +164,6 @@ export class BridgeServer {
     this.onUpdateAvailable = options?.onUpdateAvailable ?? ((info) => console.log(formatUpdateNotice(info, !!process.stdout.isTTY)));
     this.projectRoot = projectRoot;
     this.port = port;
-    this.initialPort = port;
     this.token = options?.token || generateSessionToken();
     this.taskStore = new TaskStore(projectRoot);
     this.checkpoints = new CheckpointStore(projectRoot);

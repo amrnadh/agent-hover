@@ -45,6 +45,8 @@ describe('staging and sweeping', () => {
 
   it('writes the file under .agent-hover/place with the extension of its real type', async () => {
     const a = await stageAsset(root, PNG);
+    // Never in a commit, also where Agent Hover was set up before Place existed.
+    expect(await fs.readFile(path.join(root, '.agent-hover/place/.gitignore'), 'utf8')).toBe('*\n');
     expect(a.path).toMatch(/^\.agent-hover\/place\/[0-9a-f]{8}\.png$/);
     expect(a.mime).toBe('image/png');
     expect(a.bytes).toBe(PNG.length);
@@ -62,6 +64,7 @@ describe('staging and sweeping', () => {
     const now = Date.now() + 2 * 60 * 60 * 1000;
     await fs.utimes(path.join(root, fresh.path), new Date(now), new Date(now));
     const removed = await sweepAssets(root, new Set([used.path]), now);
+    expect(await fs.readdir(path.join(root, '.agent-hover/place'))).toContain('.gitignore');
     expect(removed).toEqual([old.path]);
     await expect(fs.stat(path.join(root, used.path))).resolves.toBeTruthy();
     await expect(fs.stat(path.join(root, fresh.path))).resolves.toBeTruthy();

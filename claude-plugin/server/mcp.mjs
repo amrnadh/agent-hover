@@ -2408,7 +2408,7 @@ var LISTEN_MAX_SECONDS = 600;
 var LISTEN_POLL_SECONDS = 25;
 var sleep = (ms) => new Promise((resolve2) => setTimeout(resolve2, ms));
 var VERSION = (() => {
-  if (true) return "0.2.1";
+  if (true) return "0.3.0";
   try {
     return JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8")).version;
   } catch {

@@ -84,11 +84,6 @@ function getBridgePort(): number {
   return resolveBridgeConnection().port;
 }
 
-function getBridgeBaseUrl(): string {
-  const { port } = resolveBridgeConnection();
-  return `http://127.0.0.1:${port}`;
-}
-
 /**
  * Helper to determine if an error indicates a connection failure to the bridge server.
  *

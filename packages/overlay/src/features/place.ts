@@ -749,7 +749,6 @@ export function setupPlace(app: OverlayApp) {
       if (over > 0 && r.top - over > 12 && s.top > window.innerHeight / 2) window.scrollBy({ top: over, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
   }
-  const opField = () => sheet.querySelector('#ah-place-op') as HTMLInputElement | null;
 
   // Opacity, as in design tools: drag the icon left or right (1% per 2px, Shift: steps of 10), or click the number
   // and type (Enter or leaving the field sets it, Esc puts it back, ↑ ↓ step by 1, Shift by 10).

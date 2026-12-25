@@ -407,4 +407,15 @@ describe('with the Claude Code plugin', () => {
     writeFileSync(path.join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { 'agent-hover': {} } }));
     expect((await run(['doctor'], dir, PLAIN, { doctor })).stdout).toContain('connected twice');
   });
+
+  it('doctor sees a plugin that was added in the Claude app: not in the installed list, but connected', async () => {
+    const dir = app();
+    mkdirSync(path.join(dir, '.agent-hover'));
+    writeFileSync(path.join(dir, '.agent-hover', 'session.json'), JSON.stringify({ port: 9850, token: 't', pid: 1 }));
+    const agents = [{ client: 'claude-code', sessions: 1, listening: true, plugin: true }];
+    const fetch = (async (url: any) => new Response(JSON.stringify(String(url).endsWith('/presence') ? { agents } : { status: 'ok' }))) as typeof globalThis.fetch;
+    const r = await run(['doctor'], dir, PLAIN, { doctor: { fetch, home: fixture({}), nodeVersion: '22.1.0', isPidAlive: () => true } });
+    expect(r.stdout).toContain('✓ Claude Code plugin installed');
+    expect(r.stdout).not.toContain('MCP server not registered');
+  });
 });

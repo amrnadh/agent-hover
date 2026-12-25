@@ -329,9 +329,3 @@ export interface AgentTask {
   review?: TaskReview;
 }
 
-export interface AgentPresence {
-  client: string;
-  version?: string;
-  lastSeen: string;
-}
-

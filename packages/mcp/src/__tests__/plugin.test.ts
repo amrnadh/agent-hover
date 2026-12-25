@@ -1,4 +1,4 @@
-import { spawn } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs';
 import { createServer } from 'http';
 import { tmpdir } from 'os';
@@ -50,6 +50,20 @@ function listen(project: string) {
 }
 
 describe('Claude Code plugin', () => {
+  it("has the project's license", () => {
+    const root = path.resolve(plugin, '..');
+    expect(manifest.license).toBe(JSON.parse(readFileSync(path.join(root, 'packages/cli/package.json'), 'utf8')).license);
+    for (const f of ['LICENSE', 'NOTICE']) expect(readFileSync(path.join(plugin, f), 'utf8')).toBe(readFileSync(path.join(root, f), 'utf8'));
+  });
+
+  it('its doctor knows it is the plugin, however it was installed', () => {
+    const dir = folder();
+    writeFileSync(path.join(dir, 'package.json'), '{}');
+    const { stdout } = spawnSync(process.execPath, [path.join(plugin, 'server/cli.mjs'), 'doctor'], { cwd: dir, env: { ...env, HOME: dir, USERPROFILE: dir, CLAUDE_CONFIG_DIR: dir }, encoding: 'utf8' });
+    expect(stdout).toContain('Claude Code plugin installed');
+    expect(stdout).not.toContain('MCP server not registered');
+  });
+
   it('waits in the background, hands the task to Claude, and says how to go on', async () => {
     const dir = folder();
     // Listening before the dev server is up is fine: it waits for it.

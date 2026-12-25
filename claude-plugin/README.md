@@ -12,6 +12,8 @@ claude plugin install agent-hover --marketplace amrnadh/agent-hover
 
 Or type the same inside Claude Code, starting with `/plugin install`. You do this once; it then works in every project.
 
+In the Claude app: open **Plugins**, choose **Add**, then **Add marketplace**, and enter `amrnadh/agent-hover`. Then add **Agent Hover** from it and start a new Claude Code session. It works in Claude Code, not in regular chats: it needs your dev server.
+
 ## Use it
 
 In your project, type:

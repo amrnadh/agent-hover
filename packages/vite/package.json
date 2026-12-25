@@ -1,6 +1,6 @@
 {
   "name": "@agent-hover/vite",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Can't describe it? Point at it. Dev-only Vite plugin for React: click any element and Claude Code, Cursor, Codex or any MCP agent gets the exact file, line and styles. Track the task on the element, then compare, keep or undo the change.",
   "type": "module",
   "main": "dist/index.js",
@@ -29,7 +29,7 @@
     "dev": "npx tsc --watch"
   },
   "dependencies": {
-    "@agent-hover/bridge": "^0.2.1",
+    "@agent-hover/bridge": "^0.3.0",
     "@jridgewell/trace-mapping": "^0.3.25"
   },
   "devDependencies": {

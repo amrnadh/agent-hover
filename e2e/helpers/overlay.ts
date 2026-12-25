@@ -91,6 +91,8 @@ export const unique = (text: string) => (process.env.AH_SCREENSHOTS ? text : `${
 export async function restPointer(page: Page) {
   await page.locator('#ah-d-grip').hover();
   await page.waitForTimeout(250);
+  // Nor a message covering a card.
+  if (process.env.AH_SCREENSHOTS) await expect(page.locator('#ah-toast')).toBeHidden({ timeout: 15000 });
 }
 
 /**

@@ -142,7 +142,11 @@ export function buildHierarchyStack(el) {
           seen.add(key);
           const owner = curr;
           // React 19: found lazily (it walks the component's children) and only when the item is resolved.
-          stack.push({ name, source, fiber: curr, isDomElement: false, element: el, renderStack: () => renderStackOf(owner) });
+          stack.push({
+            name, source, fiber: curr, isDomElement: false, renderStack: () => renderStackOf(owner),
+            // The first element the component itself draws, not the one inside it you clicked.
+            get element() { return collectFiberDomNodes(owner)[0] || el; },
+          });
         }
       }
       curr = curr.return;

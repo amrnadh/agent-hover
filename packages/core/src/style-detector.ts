@@ -2,7 +2,7 @@ import traverse from '@babel/traverse';
 import * as t from '@babel/types';
 import type { StyleInfo } from './types.js';
 
-export function detectStyles(filePath: string, ast: any): StyleInfo {
+export function detectStyles(ast: any): StyleInfo {
   let approach: StyleInfo['approach'] = 'none';
   const classes = new Set<string>();
   let styleFile: string | undefined;

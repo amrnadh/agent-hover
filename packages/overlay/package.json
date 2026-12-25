@@ -1,6 +1,6 @@
 {
   "name": "@agent-hover/overlay",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "The in-page UI of Agent Hover, injected by @agent-hover/vite or @agent-hover/next during development.",
   "type": "module",
   "main": "dist/index.js",

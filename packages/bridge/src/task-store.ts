@@ -9,7 +9,6 @@ import type {
   TaskType,
   AgentTaskTarget,
   AgentTaskPayload,
-  AgentTaskResult,
   Intent,
   Scope,
   TaskReview,

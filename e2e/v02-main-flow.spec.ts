@@ -8,7 +8,8 @@ test.describe('0.2 main flow', () => {
   const shots = shotsDir('v0.2');
   test.beforeAll(async () => { await fs.mkdir(shots, { recursive: true }); });
 
-  test('hover shows a blue outline and label; click shows the pill, not a card', async ({ page }) => {
+  test('hover shows a blue outline and label; click shows the pill, not a card', async ({ page, request }) => {
+    if (process.env.AH_SCREENSHOTS) await bridge(request).listen(); // the README image shows a listening agent
     await openDemo(page);
     await startInspect(page);
     const target = (await page.locator('#hero-primary-cta').boundingBox())!;

@@ -1,19 +1,6 @@
 // @ts-nocheck
 
 /** Computed-style extraction and color normalization (pure). */
-export function extractComputedStyles(el) {
-  const s = window.getComputedStyle(el);
-  const rect = el.getBoundingClientRect();
-  return {
-    width: s.width, height: s.height, padding: s.padding, margin: s.margin, border: s.border,
-    display: s.display, position: s.position, flexDirection: s.flexDirection,
-    alignItems: s.alignItems, justifyContent: s.justifyContent, gridTemplateColumns: s.gridTemplateColumns,
-    gap: s.gap, zIndex: s.zIndex, overflow: s.overflow, opacity: s.opacity, visibility: s.visibility,
-    fontSize: s.fontSize, lineHeight: s.lineHeight, color: s.color, backgroundColor: s.backgroundColor,
-    boundingBox: { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
-  };
-}
-
 export function getInheritedBackgroundColor(el) {
   let curr = el;
   while (curr && curr !== document.documentElement) {

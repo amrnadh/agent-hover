@@ -12,6 +12,8 @@ The quickest way, in your project:
 npx agent-hover init
 ```
 
+**Using Claude Code?** Install the plugin instead, once per computer: `claude plugin install agent-hover --marketplace amrnadh/agent-hover`. Then type **`/agent-hover:start`** in any project: it sets the project up, starts the dev server and listens. The plugin brings this server with it, so skip the setup below.
+
 By hand:
 
 ```bash
@@ -62,10 +64,10 @@ Without listen mode, send from the page and tell the agent "I sent you an agent-
 
 ## Updating
 
-The server runs through `npx`, so restarting your agent picks up the latest release. To pin a version, put it in the args: `["-y", "@agent-hover/mcp@0.2.1"]` (or `@latest`). Update the plugin in your project too:
+The server runs through `npx`, so restarting your agent picks up the latest release. To pin a version, put it in the args: `["-y", "@agent-hover/mcp@0.3.0"]` (or `@latest`). Update the plugin in your project too:
 
 ```bash
-npm install -D @agent-hover/vite@latest
+npm install -D @agent-hover/vite@latest   # or @agent-hover/next@latest
 ```
 
 ## Finding your dev server
@@ -85,7 +87,7 @@ The server connects to the dev server of the project you're working on. It looks
 `npx agent-hover doctor` (with the dev server running) checks the connection end to end.
 
 - **The page shows no agent connected.** Restart the agent in the project folder after registering the server, and make sure the dev server is running.
-- **Tasks stay at "Sent".** The agent isn't listening: run `/agent-hover`, or tell it "Listen for agent-hover tasks".
+- **Tasks stay at "Waiting"** (the dot in the dock is amber). The agent isn't listening: run `/agent-hover`, or tell it "Listen for agent-hover tasks".
 - **"401 Unauthorized".** The server found a dev server but not its session. Restart the dev server once (so it writes the session again), then restart the agent. Still failing? Set `AGENT_HOVER_SESSION` to your project's `.agent-hover/session.json` in the server's `env`.
 
 ## License

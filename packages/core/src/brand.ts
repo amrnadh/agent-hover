@@ -10,5 +10,3 @@ export const BRAND = {
   dataDir: '.agent-hover',
   envPrefix: 'AGENT_HOVER',
 } as const;
-
-export type BrandConfig = typeof BRAND;
