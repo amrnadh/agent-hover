@@ -51,7 +51,9 @@ Once per computer:
 claude plugin install agent-hover --marketplace amrnadh/agent-hover
 ```
 
-Then, in any project, type **`/agent-hover:start`** in Claude Code. It sets the project up if needed (it shows the changes and asks once), starts your dev server, and listens in the background, so the chat stays free. **`/agent-hover:status`** shows what is waiting, **`/agent-hover:help`** is a short guide. Needs Claude Code 2.1.292 or later. [More about the plugin](claude-plugin/README.md)
+Or in the Claude app: **Plugins** › **Add** › **Add marketplace**, and enter `amrnadh/agent-hover`.
+
+Then, in any project, type **`/agent-hover:start`** in Claude Code. It sets the project up if needed (it shows the changes and asks once), starts your dev server, and listens in the background, so the chat stays free. **`/agent-hover:status`** shows what is waiting, **`/agent-hover:help`** is a short guide. The one-line install needs Claude Code 2.1.292 or later. [More about the plugin](claude-plugin/README.md)
 
 Something not working? `npx agent-hover doctor` checks the plugin, the dev server, the token and the agent connection, and tells you what to fix.
 
@@ -129,11 +131,11 @@ With the Pages Router, put it in `pages/_document.tsx` after `<NextScript />`, i
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v0.2/00-dock-dark.png">
-    <img src="docs/screenshots/v0.2/00-dock.png" width="760" alt="The dock: agent status, Inspect, Comment, Tasks, Batch and More">
+    <img src="docs/screenshots/v0.2/00-dock.png" width="760" alt="The dock: agent status, Inspect, Comment, Place, Animate, Tasks and More">
   </picture>
 </p>
 
-**Ask.** Press **Alt** (or the pointer in the dock) and click an element. A small pill offers Ask, Comment, add to Batch, Copy, and more (open in editor, screenshot, lock from agents, parent/child, details). Describe the change (or click the mic and say it); it goes to your connected agent, or to the clipboard when none is connected (or when you prefer Copy). With several agents connected, pick which one gets it.
+**Ask.** Press **Alt** (or the pointer in the dock) and click an element. A small pill offers Ask, Comment, Place, add to Batch, Copy, and more (open in editor, screenshot, lock from agents, parent/child, details). Describe the change (or click the mic and say it); it goes to your connected agent, or to the clipboard when none is connected (or when you prefer Copy). With several agents connected, pick which one gets it.
 
 ![Action pill on a selected element](docs/screenshots/v0.2/01-pill.png)
 
@@ -155,7 +157,7 @@ With the Pages Router, put it in `pages/_document.tsx` after `<NextScript />`, i
 
 **Place.** Can't describe the image you want? Put it there. Open Place in the dock (**P**), then add, drop or paste an image, SVG, GIF or video: it lands anywhere on your page, like in a design tool. Drag it (it snaps to what's around it), resize, rotate, align, put it behind the text, set its opacity, try versions, place several, remove any with **Delete**. Send, and your agent gets each file and exactly where it sits; Compare shows your mock next to what it built.
 
-**Motion.** Can't describe how it should move? Show it. Turn on Motion in the dock (**M**) and click an element: it gets Rise and plays it straight away. Pick how it moves (fade, rise, slide, scale, pop, blur), or draw the path it takes right on the page (**D**). Then choose when it plays (on load, in view, on hover, with the scroll) and its timing: duration, delay, easing, repeat. It plays on the page as you change it, and a tag under it says exactly what the agent will be told. Animate several elements, send, and your agent gets exact values (and a reminder about reduced motion) instead of "make it slide in nicely".
+**Animate.** Can't describe how it should move? Show it. Turn on Animate in the dock (**M**), click an element and drag it to where it starts: a dashed line shows its route into place, which you can bend, and the corner sets its starting size. Or pick a preset (Fade, Rise, Slide, Scale, Pop). Then choose when it plays (on load, in view, on hover) and how it feels (Gentle, Quick, Bouncy, Slow). **Shift-click** adds more elements, together or one by one, and **Play** shows it all as the page would. Placed images can move too. One Send covers everything, and your agent gets exact values (and a reminder about reduced motion) instead of "make it slide in nicely".
 
 **Talk while you point.** With Inspect on, hold **Space**, talk, and click what you mean as you say it ("make this [1] look like that [2]"). One card above the dock shows what it hears, and a label at the pointer says what a click will do; let go and the same card becomes a box to edit and send as one task with every element's context. Without a mic (Firefox), Space opens the same card for typing.
 
@@ -214,9 +216,9 @@ Long components send only the ~90 lines around the element by default (Settings 
 | C | Comment mode (or comment on the selection) |
 | B | Add the selection to the batch |
 | P | Place: images and video anywhere on the page |
-| M | Motion: animate an element (then D draws a path, R plays it again) |
+| M | Animate: show how something should move (R plays it) |
 | Hold Space (in Inspect) | Talk while you point |
-| Delete | Remove the selected placed image, or the chosen element's motion |
+| Delete | Remove the selected placed image, or the chosen element's animation |
 | ⌘/Ctrl + C | Copy the selection's context |
 | O | Open in your editor |
 | ↑ / ↓ | Select parent / child |

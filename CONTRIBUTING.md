@@ -33,7 +33,7 @@ To try the Claude Code plugin from your checkout: `claude --plugin-dir ./claude-
 | `packages/mcp` | MCP server (stdio) |
 | `packages/cli` | `npx agent-hover` (init, doctor, mcp, rules). No runtime dependencies on purpose |
 | `claude-plugin` | The Claude Code plugin: `skills/` (commands and guides), `server/` (bundles of `packages/mcp` and `packages/cli`, committed because Claude Code installs straight from this repository) |
-| `docs/design/prototype.html` | The approved UI design; the overlay follows it |
+| `docs/design/` | The approved UI designs the overlay follows: `prototype.html` (0.2), `prototype-0.3-cards.html` (cards and composer), `motion-place-simple.html` (Place and Animate), `claude-code-plugin.html` (the plugin) |
 | `docs/bridge-api.md` | Bridge HTTP and WebSocket API |
 
 ## Checks
@@ -51,7 +51,7 @@ Run the e2e suite with `test:e2e:isolated`: it never edits `demo/` and does not 
 
 ## Guidelines
 
-- **UI**: match `docs/design/prototype.html`. Blue (`--ui-select`) is for the on-page selector only; every other surface uses the neutral tokens in `packages/overlay/src/styles/ui.css`. Check dark and light, and a 390px-wide window.
+- **UI**: match the approved designs in `docs/design/` (the newest one that covers the surface wins). Blue (`--ui-select`) is for the on-page selector only; every other surface uses the neutral tokens in `packages/overlay/src/styles/ui.css`. Check dark and light, and a 390px-wide window.
 - **Never interfere with the host app**: no global styles, letter shortcuts only while Agent Hover is in use, nothing in production builds.
 - **Security**: the bridge only listens on 127.0.0.1, checks the origin and the session token, and validates every path against the project root. Undo restores files one by one; never add `git reset`, `clean` or `checkout` of the whole tree. No telemetry. See [SECURITY.md](SECURITY.md).
 - **Prompts**: the text agents receive comes from `packages/overlay/src/lib/prompt-format.ts`; keep it short, ordered (what, where, now, constraints, source) and covered by `prompt-format.test.ts`.
@@ -61,7 +61,7 @@ Run the e2e suite with `test:e2e:isolated`: it never edits `demo/` and does not 
 
 ## Releasing (maintainers)
 
-Follow [docs/release-checklist.md](docs/release-checklist.md): automated checks, a manual run with real agents, then publishing in dependency order (`core`, `overlay`, `vite`, `mcp`, `agent-hover`). For a new version, first bump every package to the same version (including the internal `^x.y.z` dependencies and the root `package.json`).
+Follow [docs/release-checklist.md](docs/release-checklist.md): automated checks, a manual run with real agents, then publishing in dependency order (`core`, `overlay`, `bridge`, `vite`, `next`, `mcp`, `agent-hover`). For a new version, first bump every package to the same version (including the internal `^x.y.z` dependencies and the root `package.json`) and `claude-plugin/.claude-plugin/plugin.json`, then run `npm run plugin:build`.
 
 ## Security issues
 

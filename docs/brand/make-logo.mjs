@@ -110,8 +110,11 @@ const socialDither = () => {
 };
 
 // logo/dock.png is the real dock, 40px of padding around it, captured by e2e/media.spec.ts (npm run screenshots).
-const dockPng = `data:image/png;base64,${readFileSync(path.join(out, 'dock.png')).toString('base64')}`;
-const dockScale = 1.5, dockW = 240 * dockScale, dockH = 44 * dockScale, dockX = 1280 - 96 - dockW, dockCenter = 469;
+const dockFile = readFileSync(path.join(out, 'dock.png'));
+const dockPng = `data:image/png;base64,${dockFile.toString('base64')}`;
+// Its size on the page, from the PNG header: captured at 4×, less the padding.
+const dockPx = (at) => dockFile.readUInt32BE(at) / 4 - 80;
+const dockScale = 1.5, dockW = dockPx(16) * dockScale, dockH = dockPx(20) * dockScale, dockX = 1280 - 96 - dockW, dockCenter = 469;
 
 const social = page(`<div style="width:1280px;height:640px;position:relative;background:${GRAPHITE};color:${LIGHT};overflow:hidden">
   ${socialDither()}
@@ -122,11 +125,11 @@ const social = page(`<div style="width:1280px;height:640px;position:relative;bac
     <div style="margin-top:14px;font-size:30px;font-weight:500;letter-spacing:-0.015em;color:#c9ccd2">Your coding agent gets the exact file, line and styles.</div>
     <div style="margin-top:40px;display:flex;align-items:center;gap:26px">
       <span style="font:500 26px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-0.02em;padding:13px 20px;border-radius:12px;background:#1f2126;box-shadow:inset 0 0 0 1px #33363d">npx agent-hover init</span>
-      <span style="font-size:24px;color:#a2a7b0">Vite + React · Any MCP agent</span>
+      <span style="font-size:24px;color:#a2a7b0">React · Any MCP agent</span>
     </div>
   </div>
   <div style="position:absolute;left:${dockX + 10}px;top:${dockCenter - dockH / 2 + 22}px;width:${dockW - 20}px;height:${dockH - 6}px;border-radius:21px;background:rgba(0,0,0,.6);filter:blur(22px)"></div>
-  <img src="${dockPng}" style="position:absolute;left:${dockX - 40 * dockScale}px;top:${dockCenter - dockH / 2 - 40 * dockScale}px;width:${(240 + 80) * dockScale}px">
+  <img src="${dockPng}" style="position:absolute;left:${dockX - 40 * dockScale}px;top:${dockCenter - dockH / 2 - 40 * dockScale}px;width:${dockW + 80 * dockScale}px">
 </div>`, 1280, 640, GRAPHITE);
 
 const pngs = [

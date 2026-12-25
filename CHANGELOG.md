@@ -7,20 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
+Next.js, a Claude Code plugin, and three new ways to show what you mean: put images on the page (Place), show how something should move (Animate), and talk while you point. The page also says whether your agent is listening.
+
 ### Added
 - **Next.js.** Agent Hover now works in Next.js 15 and later: App Router and Pages Router, Turbopack and webpack. `npx agent-hover init` finds a Next.js app and sets it up: it installs `@agent-hover/next`, wraps `next.config` in `withAgentHover()`, starts Agent Hover from `instrumentation.ts`, and adds `<AgentHover />` to the root layout (or `pages/_document`). `doctor` checks each of these.
   - Clicking an element gives the exact file and line in Client Components and in Server Components, read from the dev build's source maps (Turbopack's chunks, webpack's modules). Next's own code is skipped. When a line can't be read, the component is found by its name, as before.
   - Tasks, the agent loop over MCP, Compare, Undo and Place work as they do with Vite. Place suggests copying files into `public/`.
   - Only `next dev`: production builds are unchanged, and nothing runs in the Edge runtime.
   - The repository has a Next.js demo (`demo-next/`, `npm run dev:next`): the same Sorrel app in a Next.js shell. The e2e suite runs on it too (`node scripts/e2e-isolated.mjs --fixture=next`), and so does the fresh-project check (`node scripts/smoke-fresh.mjs --next`).
-- **Place: put images and video anywhere on your page, like a design tool, then send them to your agent.** The image button in the dock opens a palette right in the dock: add a file, drop one on the page, or paste one (⌘V). It lands where you dropped it.
-  - Drag it anywhere: it snaps to the edges and centers of what's around it, with guide lines (hold ⌥ to move freely; arrow keys nudge it). Pull a corner to resize, drag the round handle to rotate (Shift: 15° steps), and align it on the element under it from the dock.
-  - Place several at once. Each can have up to four versions to switch between, plus alt text and a note. Remove one with **Delete**, the × on its frame, or the dock.
+- **Place: put images and video anywhere on your page, like a design tool, then send them to your agent.** The image button in the dock (**P**) opens a small panel above it: add a file, drop one on the page, or paste one (⌘V). It lands where you dropped it.
+  - Drag it anywhere: it snaps to the edges and centers of what's around it, with guide lines (hold ⌥ to move freely; arrow keys nudge it). Pull a corner to resize, drag the round handle to rotate (Shift: 15° steps), and align it on the element under it from the panel's ⋯ menu.
+  - Place several at once. Each can have up to four versions to switch between, plus alt text and a note. Remove one with **Delete** or the × on its frame.
   - Placed images live in Agent Hover's own layer and stay with the element under them as the page scrolls; your page isn't changed until the agent does it. A tag under the image says where it sits ("On `<StatCard />`, 24px from its left, 10px from its top, top right").
   - **Gaps.** While you drag, pink lines show the distance to what's around the image. Hold **Alt** over an image to see them without moving it.
   - **Put it in the layout.** Hold **⌘** (Ctrl) while dragging: a blue line shows where it would go between elements, and on release the page makes room for it. The agent is told it goes before or after that element in its row or column. Drag it out again to float it.
-  - **Behind the text.** The Behind the text button in the dock (next to Rotate) puts the image behind the text of the element it sits on, over that element's background, like a background graphic or a glow behind a heading. **[** and **]** step it back and forward through the other images; one more **[** past the backmost puts it behind the text, and **]** brings it back. Move it off the element and it comes back in front. The agent is told to keep the text readable and clickable (`isolation: isolate` on the element, the image at `z-index: -1` with `pointer-events: none`).
-  - **Opacity.** A number in the dock, as in design tools: drag its icon left or right (Shift: steps of 10), or click it and type (↑ ↓ step by 1, Esc puts it back). With an image selected, **1**–**9** set 10–90% and **0** sets 100%. Below 100%, the agent is told the opacity.
+  - **Behind the text.** The Behind switch in the panel puts the image behind the text of the element it sits on, over that element's background, like a background graphic or a glow behind a heading. **[** and **]** step it back and forward through the other images; one more **[** past the backmost puts it behind the text, and **]** brings it back. Move it off the element and it comes back in front. The agent is told to keep the text readable and clickable (`isolation: isolate` on the element, the image at `z-index: -1` with `pointer-events: none`).
+  - **Opacity.** A number in the panel, as in design tools: drag its icon left or right (Shift: steps of 10), or click it and type (↑ ↓ step by 1, Esc puts it back). With an image selected, **1**–**9** set 10–90% and **0** sets 100%. Below 100%, the agent is told the opacity.
   - **Undo and redo** every change with **⌘Z** and **⇧⌘Z**. **⌘D** duplicates. Right-click an image to replace it, duplicate it, change its order (**[** and **]**), move it into or out of the layout, or remove it. Removing shows an Undo.
   - **Survives a reload.** Placed images come back after a reload or a hot update, until you send or clear them. They're kept in this browser only.
   - **Send opens a card** listing each image with its size and where it goes. Add a note (or speak it), remove any you don't want, and send with **⌘↵**.
@@ -28,14 +32,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Compare shows Mock and Built.** Undo also removes the files the agent copied in.
   - Bridge: `POST /api/place/assets` (the file's type is checked from its bytes; up to 50 MB), `publicDir` in `/api/health`, API level 3. A staged file leaves once no task uses it.
   - The demo has a spot for it: the testimonial avatar shows only initials, and `demo/samples/` has a photo, an SVG logo and a short video to try.
-- **Motion: show how something should move, instead of describing it.** The motion button in the dock (**M**) turns it on; click an element and it gets **Rise** straight away and plays it, so there's always something to change from. The dock then shows three choices, each with its current value:
-  - **How it moves:** fade, rise, slide in, scale up, pop or blur in. Hovering one plays it on the page without choosing it.
-  - **Draw a path** (**D**): drag on the page. Drawn toward the element, it arrives along the path and ends at its place; drawn away from it, it leaves along it. Only the shape and direction are kept, never how fast you drew; **Shift** draws a straight line. The path stays on the page with its direction, a hollow dot at the far end and a filled one where the element rests.
-  - **When it plays:** on load, the first time it scrolls into view, on hover (forward on enter, back on leave), or with the scroll.
-  - **Timing:** duration and delay (drag the icon or type, like opacity in Place), easing drawn as a curve (Smooth, Gentle, Bouncy, Linear), and repeat (once, loop, back and forth) for on load and in view.
-  - It plays on the page as you change it (**R** plays it again), and a tag under the element says everything the agent will be told ("Rise · In view · 600 ms · Smooth"). Animated elements keep a small badge.
-  - Animate several, remove one with **Delete**, undo and redo with **⌘Z** and **⇧⌘Z**. They're kept through a reload or hot update until you send them.
-  - **Send** opens a card listing each element and its motion, with a note. Your agent gets one task (type `motion`) with exact values: the keyframes, the drawn path as SVG in px from where the element rests, the trigger, duration, delay, easing as `cubic-bezier()`, repeat, and to show the end state with `prefers-reduced-motion`. It's told to use the project's animation library if it has one. The task also carries the values as data (`payload.motion`).
+- **Animate: show how something should move, instead of describing it.** Turn it on in the dock (**M**), click an element and drag it to where it starts. A dashed line shows its route into place, and it plays as you change it.
+  - **Shape it on the page:** drag the points on the line to bend the route, and the corner of the start to size it. Arrow keys nudge the start.
+  - **Or start from a preset:** Fade, Rise, Slide, Scale or Pop, in a panel above the dock.
+  - **When it plays:** on load, the first time it scrolls into view, or on hover (and back on leave). **How it feels:** Gentle, Quick, Bouncy or Slow. Exact duration, delay and repeat are under **Timing, repeat**.
+  - **Several at once:** **Shift-click** adds elements; they move together or one by one.
+  - **Play** (**R**) shows everything on the page as it would run.
+  - Undo and redo with **⌘Z** and **⇧⌘Z**, remove with **Delete**. Animations are kept through a reload until you send them.
+  - **Placed images can be animated** from their own panel. One **Send** covers placed images and animations as a single task.
+  - Your agent gets exact values: where it starts, the route as an SVG path when it's curved, the trigger, duration, delay, easing as `cubic-bezier()`, repeat, and to respect `prefers-reduced-motion`. It's told to use the project's animation library if it has one. The task also carries the values as data (`payload.motion`).
 - **Talk while you point.** With Inspect on, hold **Space** and talk, and click the things you mean as you say them: each becomes [1], [2] in your sentence, with numbered badges on the page. One card sits above the dock the whole time: it shows what it hears and the elements you pointed at, and the pointer button in the dock glows. A label at the pointer says what a click will do ("Click to add 3"), and the element under it shows the number it would get; clicking one again takes it out. Let go and the same card becomes a box like Ask, the numbers drawn as chips you can delete; hold Space again to keep talking. A quick tap keeps listening until the next tap or Esc. The first time, the card asks about voice before it listens, not mid-sentence; a blocked microphone says how to fix it and offers typing. Space never presses a focused button or scrolls the page while you point, and types normally wherever you're typing. Closing a draft offers Undo. Without speech recognition (Firefox), Space opens the card for typing and clicks add the numbers. The mic in Ask takes clicks the same way (the selection is [1]); the mic itself works as before.
 - **The mic in more places**: the Batch goal.
 - **This one or all of them.** When the element belongs to a component used more than once on the page, Ask shows a small "1 of 3" chip: choose this one (the default) or all of them. Hovering it outlines every one on the page. The prompt says which, and the task records `scope` and the count.
@@ -50,6 +55,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The page says whether your agent is listening.** Before, it said "Sent to Claude Code" whenever Claude Code was open. Now the dot is green when your agent will pick up what you send, and amber when it won't: the dock and the task's card then show what to type, with a Copy button, and the task says "Waiting". A message tells you when it starts listening. This works for every agent, and `doctor` checks it too.
 
 ### Fixed
+- Picking a component (**↑**, or the breadcrumb in Inspect) described the element you clicked first: its selector, colors and classes went into the prompt under the component's name. It now describes the component's own element, and Compare and element screenshots capture that one too.
+- Files you place on the page can't be committed by accident: `.agent-hover/place/` now ignores itself in git.
 - In an app whose HTML doesn't declare UTF-8 (`<meta charset>`), quotes and dots on the page and in the prompt came out garbled (“Â·”).
 - The dock's tooltip no longer shows behind a panel you opened from the same button.
 - `get_component_source` (the bridge's `POST /api/source`) read the wrong path for every file and failed: it joined the project folder onto a path that already had it.
