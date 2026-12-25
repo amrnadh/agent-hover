@@ -21,8 +21,8 @@ During an active development session, the Agent Hover bridge server has permissi
 
 The bridge server does **not**:
 - Execute arbitrary shell commands.
-- Send telemetry, or send anything about your project anywhere. The only outbound request is an update check: one `GET https://registry.npmjs.org/@agent-hover%2Fvite/latest` at most once a day (cached in the OS temp folder). It carries no project data and is skipped in CI or when `AGENT_HOVER_NO_UPDATE_CHECK=1` is set.
-- Read or modify files outside the project root directory.
+- Send telemetry, or send anything about your project anywhere. The only outbound request is an update check: one `GET https://registry.npmjs.org/@agent-hover%2Fvite/latest` (or `@agent-hover%2Fnext` in a Next.js app) at most once a day (cached in `~/.agent-hover/update-check.json`). It carries no project data and is skipped in CI or when `AGENT_HOVER_NO_UPDATE_CHECK=1` or `NO_UPDATE_NOTIFIER=1` is set.
+- Read or modify your files outside the project root directory. Its own notes outside it are in `~/.agent-hover/`: the list of running dev servers, so agents can find them, and the update check's last answer.
 
 ---
 
@@ -44,6 +44,9 @@ The bridge server does **not**:
 - `.agent-hover/session.json`: Contains the active session port and token. Created with restricted permissions (`0600`, readable only by the current user).
 - `.agent-hover/screenshots/`: Stores captured component screenshots locally.
 - `.agent-hover/tasks.json`: Stores pending and completed agent tasks locally.
+- `.agent-hover/checkpoints/`: Git checkpoints behind Compare and Undo.
+- `.agent-hover/place/`: Images and videos you placed on the page, until your agent copies them into the project. The folder ignores itself in git.
+- `~/.agent-hover/bridges/`: One file per running dev server with its port and token (`0600`), removed when the server stops.
 - All files in `.agent-hover/` should remain in `.gitignore`.
 
 ---

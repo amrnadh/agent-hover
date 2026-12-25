@@ -65,7 +65,7 @@ Response:
 {
   "ok": true,
   "status": "ok",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "api": 4,
   "port": 9850,
   "publicDir": "public",
@@ -151,7 +151,11 @@ Content-Type: application/json
 
 `scope` (optional, `instance` or `component`) records whether a change to a shared component is for this one only or for all of them; `target.instanceCount` says how many there are on the page. The prompt says the same in words.
 
-`type` is `place` for a Place task. Its `payload.place` is `{ assetPath, mime, position, width, height }`: where the staged file is and where it goes (`before`, `after`, `inside-start`, `inside-end` or `over`). Never the file's bytes.
+`type` is `component-context`, `dom-element`, `pinned-stack` (Batch, Talk & point), `note` (comments), `place` or `motion`.
+
+A Place task carries `payload.place`, one entry per image or video: `{ assetPath, mime, width, height, rotation?, on?, motion? }`. `assetPath` is the staged file, never its bytes; `on` is the CSS selector of the element it sits on. Where exactly it goes is in the prompt.
+
+An Animate task carries `payload.motion`, one entry per element: `on` (its selector), where it starts (`dx`, `dy`, `s` for scale, `fade`), the route (`bends`, and `path` as an SVG path or `null`), `trigger` (`load`, `view` or `hover`), `feel`, `preset`, `dur` and `delay` in ms, `ease`, `repeat` (`once`, `loop` or `yoyo`) and `order` (`together` or `one`). A placed image that moves has the same values, without `on`, in its own `motion`.
 
 Response: `201 Created`
 ```json

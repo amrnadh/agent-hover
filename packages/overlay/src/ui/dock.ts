@@ -14,7 +14,7 @@ const ORIENT_KEY = 'agent-hover-dock-orient';
  * position, can be vertical (Settings) and minimized to a round button (⌘/Ctrl+Shift+X).
  */
 export function setupDock(app: OverlayApp) {
-  const { port, shadow, state, api } = app;
+  const { shadow, state, api } = app;
   Object.assign(api, { renderDock, setDockVertical, resetDockPosition, setDockMinimized });
 
   const dock = shadow.getElementById('ah-dock') as HTMLElement;

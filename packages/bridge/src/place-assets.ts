@@ -63,6 +63,8 @@ export async function stageAsset(projectRoot: string, buf: Uint8Array): Promise<
   const rel = path.join(PLACE_DIR, `${id}.${PLACE_EXT[mime]}`);
   const abs = path.join(projectRoot, rel);
   await fs.mkdir(path.dirname(abs), { recursive: true });
+  // The folder ignores itself, so a staged file never lands in a commit, whatever the project's .gitignore says.
+  await fs.writeFile(path.join(path.dirname(abs), '.gitignore'), '*\n');
   await fs.writeFile(abs, buf);
   return { id, path: rel.split(path.sep).join('/'), mime, bytes: buf.length };
 }
@@ -82,7 +84,7 @@ export async function sweepAssets(projectRoot: string, inUse: Set<string>, now =
   const removed: string[] = [];
   for (const name of names) {
     const rel = `${PLACE_DIR.split(path.sep).join('/')}/${name}`;
-    if (inUse.has(rel)) continue;
+    if (inUse.has(rel) || name === '.gitignore') continue;
     const abs = path.join(dir, name);
     try {
       const st = await fs.stat(abs);

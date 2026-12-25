@@ -18,6 +18,8 @@ npx agent-hover init
 
 Then start `next dev`, press **Alt** (or the pointer in the dock) and click any element. Press **Ask**, describe the change, and send it. In your agent, run **`/agent-hover`** or say **"Listen for agent-hover tasks."**
 
+**Using Claude Code?** Install the plugin instead, once per computer: `claude plugin install agent-hover --marketplace amrnadh/agent-hover`. Then type **`/agent-hover:start`** in any project: it sets the project up, starts the dev server and listens.
+
 ## Manual setup
 
 ```bash

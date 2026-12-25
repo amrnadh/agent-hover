@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'fs/promises';
 import path from 'path';
-import { bridge, openDemo, selectHost, shotsDir } from './helpers/overlay';
+import { bridge, openDemo, restPointer, selectHost, shotsDir } from './helpers/overlay';
 
 test.describe('0.2 dock', () => {
   const shots = shotsDir('v0.2');
@@ -133,10 +133,16 @@ test.describe('0.2 sidebar', () => {
     const pill = (await page.locator('#ah-pill').boundingBox())!;
     const panel = (await side.boundingBox())!;
     expect(pill.x + pill.width).toBeLessThanOrEqual(panel.x);
-    // Breadcrumb selects ancestors.
+    await expect(side.locator('.ah-ident .file button')).toHaveText(/Hero\.tsx:\d+/); // loaded
+    await restPointer(page);
+    await page.screenshot({ path: path.join(shots, '04-inspect.png') });
+    // Breadcrumb selects ancestors, and shows their own styles: Hero has no background and isn't round like the button.
+    const layout = side.locator('details.ah-sec', { hasText: 'Layout' });
+    await expect(layout).toContainText('#17181a');
     await side.locator('.ah-crumbs button', { hasText: '<Hero />' }).click();
     await expect(page.locator('#ah-pill-name')).toHaveText('<Hero />');
-    await page.screenshot({ path: path.join(shots, '04-inspect.png') });
+    await expect(layout).toContainText('transparent');
+    await expect(layout).not.toContainText('9999px');
   });
 
   test('tabs, Tasks list, Settings theme, float toggle', async ({ page }) => {

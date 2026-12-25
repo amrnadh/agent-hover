@@ -5,7 +5,6 @@ import { validateSafePath } from './path-validator.js';
 const execFileAsync = promisify(execFile);
 
 export const SUPPORTED_EDITORS = ['cursor', 'vscode', 'code', 'windsurf', 'webstorm', 'zed', 'antigravity'] as const;
-export type SupportedEditor = (typeof SUPPORTED_EDITORS)[number];
 
 export interface EditorLaunchOptions {
   editor: string;

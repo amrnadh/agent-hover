@@ -648,6 +648,7 @@ var defaultDoctorIO = () => ({
   }
 });
 function claudePluginInstalled(home) {
+  if (true) return true;
   const dir = process.env.CLAUDE_CONFIG_DIR || path3.join(home, ".claude");
   try {
     const { plugins } = JSON.parse(readFileSync3(path3.join(dir, "plugins", "installed_plugins.json"), "utf8"));
@@ -689,7 +690,7 @@ async function runChecks(root, io) {
   const checks = [];
   const add = (state, label, fix2) => checks.push({ state, label, fix: fix2 });
   const p = inspectProject(root);
-  const plugin = claudePluginInstalled(io.home);
+  let plugin = claudePluginInstalled(io.home);
   const major = Number(io.nodeVersion.split(".")[0]);
   add(major >= 20 ? "ok" : "fail", `Node ${io.nodeVersion}`, major >= 20 ? void 0 : "Agent Hover needs Node 20 or newer.");
   if (!p.hasPackageJson) {
@@ -746,6 +747,7 @@ async function runChecks(root, io) {
       if (!presence || presence.status === 401) add("fail", "The session token was rejected", "Restart the dev server to write a fresh session file.");
       else {
         const agents = presence.body?.agents || [];
+        plugin ||= agents.some((a) => a.plugin);
         const start = (viaPlugin) => viaPlugin ? "/agent-hover:start" : "/agent-hover";
         add(
           agents.length ? "ok" : "warn",
@@ -1356,7 +1358,7 @@ function renderHelp(version2, s) {
 
 // packages/cli/src/cli.ts
 function version() {
-  if (true) return "0.2.1";
+  if (true) return "0.3.0";
   const pkgPath = path5.join(path5.dirname(fileURLToPath(import.meta.url)), "..", "package.json");
   return JSON.parse(readFileSync5(pkgPath, "utf8")).version;
 }

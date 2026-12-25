@@ -72,7 +72,7 @@ export function setupSettingsPanel(app: OverlayApp) {
         <section class="ah-set" id="ah-set-voice"><h4>Voice</h4>
           ${api.voiceSupported()
             ? `${seg('voice', [['on', 'Mic in Ask, comments, Place and Batch'], ['off', 'Off']], api.voiceEnabled() ? 'on' : 'off')}
-               <p><b>Talk &amp; point:</b> while the mic listens in Ask, click other elements as you talk and they go in as [2], [3]. Or hold <kbd>V</kbd> anywhere in Agent Hover to talk and click.</p>
+               <p><b>Talk &amp; point:</b> while the mic listens in Ask, click other elements as you talk and they go in as [2], [3]. Or, with Inspect on, hold <kbd>Space</kbd> (or <kbd>V</kbd>) to talk and click.</p>
                <p>Your browser turns speech into text: on the device when it can, otherwise Chrome and Edge send the audio to Google or Microsoft, Safari to Apple. Agent Hover never receives or stores audio.</p>`
             : '<p>This browser has no speech recognition.</p>'}
           <p>Your system's dictation works in any text box too: press Fn twice on macOS, or Windows + H.</p>
@@ -97,7 +97,7 @@ export function setupSettingsPanel(app: OverlayApp) {
           <span>Place: order · nudge</span><kbd>[ ] · ← → ↑ ↓</kbd>
           <span>Animate</span><kbd>M</kbd>
           <span>Animate: more elements · play</span><kbd>⇧ click · R</kbd>
-          <span>Talk &amp; point: hold to talk, tap to keep listening</span><kbd>V</kbd>
+          <span>Talk &amp; point: hold to talk, tap to keep listening</span><kbd>Space or V</kbd>
           <span>Copy context</span><kbd>${mod} C</kbd>
           <span>Open in editor</span><kbd>O</kbd>
           <span>Select parent / child</span><kbd>↑ ↓</kbd>

@@ -1,6 +1,6 @@
 {
   "name": "@agent-hover/bridge",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "The local server behind Agent Hover: tasks, checkpoints, source lookup and the MCP bridge, shared by the Vite and Next.js integrations.",
   "type": "module",
   "main": "dist/index.js",
@@ -29,8 +29,8 @@
     "dev": "npx tsc --watch"
   },
   "dependencies": {
-    "@agent-hover/core": "^0.2.1",
-    "@agent-hover/overlay": "^0.2.1",
+    "@agent-hover/core": "^0.3.0",
+    "@agent-hover/overlay": "^0.3.0",
     "cors": "^2.8.5",
     "express": "^4.21.0",
     "tinyglobby": "^0.2.17",

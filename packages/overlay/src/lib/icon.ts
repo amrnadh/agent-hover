@@ -5,7 +5,6 @@ import { DART_PATH } from './cursor.js';
  * Inline markup instead of <use href> because symbol references inside shadow roots are unreliable in Safari.
  */
 const PATHS: Record<string, string> = {
-  mark: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
   pointer: `<path d="${DART_PATH}"/>`, // the page cursor's shape (lib/cursor.ts)
   comment: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
   tasks: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
@@ -54,18 +53,11 @@ const PATHS: Record<string, string> = {
   'to-back': '<rect x="4" y="4" width="12" height="12" rx="2" stroke-dasharray="3 3"/><rect x="8" y="8" width="12" height="12" rx="2"/>',
   'in-layout': '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/><path d="M12 12v9"/>',
   'over-page': '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 3"/><rect x="8" y="8" width="9" height="7" rx="1.5"/>',
-  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
   folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
-  // A ribbon with one fold: Animate.
   motion: '<circle cx="15" cy="12" r="6"/><path d="M2.5 12h5"/><path d="M4.5 8h3"/><path d="M4.5 16h3"/>', // Animate: a ball with speed lines (docs/design/animate-icons.html)
   stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>',
-  draw: '<path d="M3 19c2-6 6-1 8-6s5-7 10-6"/><path d="m18 4 3 3-3 3"/>',
   play: '<path d="M7 4.5v15a.5.5 0 0 0 .77.42l11.5-7.5a.5.5 0 0 0 0-.84L7.77 4.08A.5.5 0 0 0 7 4.5z"/>',
-  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M10 2h4"/>',
-  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
 };
-
-export type IconName = keyof typeof PATHS;
 
 export function icon(name: string, size = 16): string {
   return `<svg class="ah-i" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || ''}</svg>`;

@@ -227,7 +227,7 @@ export class ContextBuilder {
     }
 
     if (level === 'full') {
-      const styling = detectStyles(absolutePath, ast);
+      const styling = detectStyles(ast);
       context.styling = styling;
       context.relationships = {
         children: Array.from(children).map((c) => ({ component: c, file: 'unknown', line: 0 })),

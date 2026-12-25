@@ -1,6 +1,6 @@
 {
   "name": "@agent-hover/next",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Can't describe it? Point at it. Agent Hover for Next.js (App Router and Pages Router): click any element and Claude Code, Cursor, Codex or any MCP agent gets the exact file, line and styles.",
   "type": "module",
   "main": "dist/config.js",
@@ -45,7 +45,7 @@
     "dev": "npx tsc --watch"
   },
   "dependencies": {
-    "@agent-hover/bridge": "^0.2.1",
+    "@agent-hover/bridge": "^0.3.0",
     "@jridgewell/trace-mapping": "^0.3.25"
   },
   "devDependencies": {

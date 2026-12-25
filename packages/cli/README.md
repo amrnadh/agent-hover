@@ -1,12 +1,14 @@
 **Set up and check Agent Hover in one command.**
 
-Can't describe it? Point at it. Agent Hover lets you click any element in your running React app and say what should change. Claude Code, Cursor, Codex, Antigravity or any MCP agent gets the exact file, line and styles, or you can copy the prompt into any AI chat. The plugin itself is [`@agent-hover/vite`](https://www.npmjs.com/package/@agent-hover/vite); this CLI sets it up and checks it.
+Can't describe it? Point at it. Agent Hover lets you click any element in your running React app and say what should change. Claude Code, Cursor, Codex, OpenCode, Antigravity or any MCP agent gets the exact file, line and styles, or you can copy the prompt into any AI chat. Agent Hover itself is [`@agent-hover/vite`](https://www.npmjs.com/package/@agent-hover/vite) or [`@agent-hover/next`](https://www.npmjs.com/package/@agent-hover/next); this CLI sets it up and checks it.
 
 ```bash
 npx agent-hover init
 ```
 
 No dependencies, so `npx` starts instantly.
+
+**Using Claude Code?** Install the plugin instead, once per computer: `claude plugin install agent-hover --marketplace amrnadh/agent-hover`. Then type **`/agent-hover:start`** in any project: it sets the project up, starts the dev server and listens.
 
 ## Commands
 
@@ -73,7 +75,7 @@ Checks, in order: Node version, Vite config or Next.js app, React, `@agent-hover
 ## Updating
 
 ```bash
-npm install -D @agent-hover/vite@latest   # the plugin, overlay and engine
+npm install -D @agent-hover/vite@latest   # or @agent-hover/next@latest: the plugin, overlay and engine
 npx agent-hover@latest doctor             # the newest CLI, and a check that everything matches
 ```
 

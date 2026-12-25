@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Try the current code in a real project, exactly as people will install it, before publishing.
 //
-// Starts a private npm registry on this machine (Verdaccio) and publishes the five packages to it under a fresh
-// version (e.g. 0.2.1-local.1729500000), so nothing is cached from earlier tries. Everything else is passed through
+// Starts a private npm registry on this machine (Verdaccio) and publishes the packages to it under a fresh
+// version (e.g. 0.3.0-local.1729500000), so nothing is cached from earlier tries. Everything else is passed through
 // to npmjs. Point npm at it, and `npx agent-hover init`, the plugin install and every agent's `npx -y @agent-hover/mcp`
 // get this code. Run `start` again after changing code; `stop` when done.
 //

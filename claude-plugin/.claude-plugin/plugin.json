@@ -1,12 +1,16 @@
 {
   "name": "agent-hover",
   "displayName": "Agent Hover",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Point at anything in your running app. Claude gets the exact file, line and styles.",
   "author": { "name": "Amarnadh P B", "url": "https://github.com/amrnadh" },
   "homepage": "https://github.com/amrnadh/agent-hover",
   "repository": "https://github.com/amrnadh/agent-hover",
-  "license": "MIT",
+  "license": "Apache-2.0",
+  "icon": "./assets/icon.png",
+  "documentationUrl": "https://amrnadh.github.io/agent-hover/docs.html#claude-code",
+  "supportUrl": "https://github.com/amrnadh/agent-hover/issues",
+  "privacyPolicyUrl": "https://amrnadh.github.io/agent-hover/docs.html#privacy",
   "keywords": ["react", "vite", "nextjs", "ui", "design", "frontend"],
   "mcpServers": {
     "agent-hover": {

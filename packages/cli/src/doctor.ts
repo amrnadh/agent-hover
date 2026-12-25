@@ -26,8 +26,15 @@ export const defaultDoctorIO = (): DoctorIO => ({
   },
 });
 
-/** Whether the Agent Hover plugin is installed in Claude Code (for you, or for this project). */
+/** Set only in the copy of this CLI that ships inside the Claude Code plugin. */
+declare const __AGENT_HOVER_VERSION__: string | undefined;
+
+/**
+ * Whether the Agent Hover plugin is installed in Claude Code (for you, or for this project). A plugin added in the
+ * Claude app isn't in the installed list, but then it's the plugin's own copy of this CLI that runs.
+ */
 export function claudePluginInstalled(home: string): boolean {
+  if (typeof __AGENT_HOVER_VERSION__ === 'string') return true;
   const dir = process.env.CLAUDE_CONFIG_DIR || path.join(home, '.claude');
   try {
     const { plugins } = JSON.parse(readFileSync(path.join(dir, 'plugins', 'installed_plugins.json'), 'utf8'));
@@ -66,7 +73,7 @@ export async function runChecks(root: string, io: DoctorIO): Promise<Check[]> {
   const checks: Check[] = [];
   const add = (state: CheckState, label: string, fix?: string) => checks.push({ state, label, fix });
   const p = inspectProject(root);
-  const plugin = claudePluginInstalled(io.home);
+  let plugin = claudePluginInstalled(io.home);
 
   const major = Number(io.nodeVersion.split('.')[0]);
   add(major >= 20 ? 'ok' : 'fail', `Node ${io.nodeVersion}`, major >= 20 ? undefined : 'Agent Hover needs Node 20 or newer.');
@@ -119,6 +126,7 @@ export async function runChecks(root: string, io: DoctorIO): Promise<Check[]> {
       if (!presence || presence.status === 401) add('fail', 'The session token was rejected', 'Restart the dev server to write a fresh session file.');
       else {
         const agents: any[] = presence.body?.agents || [];
+        plugin ||= agents.some((a) => a.plugin);
         const start = (viaPlugin: boolean) => (viaPlugin ? '/agent-hover:start' : '/agent-hover');
         add(agents.length ? 'ok' : 'warn', agents.length ? `Agent connected: ${agents.map((a) => a.client).join(', ')}` : 'No agent connected right now',
           agents.length ? undefined : `Start your agent in this project. Run ${start(plugin)} in it (or tell it "Listen for agent-hover tasks") so it waits for what you send.`);

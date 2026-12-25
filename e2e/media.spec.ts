@@ -1,7 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
-import { bridge, openDemo, selectHost, shotsDir } from './helpers/overlay';
+import { bridge, clickHost, openDemo, restPointer, shotsDir, startInspect } from './helpers/overlay';
 
 /**
  * The images that put the dock first, made from the real product so they stay true: the annotated dock and the Tasks
@@ -17,7 +17,7 @@ const COLORS = {
 };
 const dataUrl = (png: Buffer) => `data:image/png;base64,${png.toString('base64')}`;
 
-/** A connected agent, a change waiting for review (the Tasks dot) and two elements in the batch. */
+/** An agent that is listening and a change waiting for review (the Tasks dot). */
 async function liveDock(page: Page, request: APIRequestContext, theme: Theme) {
   const api = bridge(request);
   await page.emulateMedia({ colorScheme: theme });
@@ -35,7 +35,7 @@ async function liveDock(page: Page, request: APIRequestContext, theme: Theme) {
   return task.id as string;
 }
 
-const dockParts = ['ah-dock', 'ah-d-mark', 'ah-d-inspect', 'ah-d-comment', 'ah-d-tasks', 'ah-d-batch', 'ah-d-more'];
+const dockParts = ['ah-dock', 'ah-d-mark', 'ah-d-inspect', 'ah-d-comment', 'ah-d-place', 'ah-d-motion', 'ah-d-tasks', 'ah-d-more'];
 type Rect = { x: number; y: number; width: number; height: number };
 
 function dockRects(page: Page): Promise<Record<string, Rect>> {
@@ -88,13 +88,6 @@ for (const theme of ['light', 'dark'] as const) {
   test(`annotated dock, ${theme}`, async ({ page, request }) => {
     const c = COLORS[theme];
     await liveDock(page, request, theme);
-    await selectHost(page, '#hero-primary-cta');
-    await page.keyboard.press('b');
-    await page.keyboard.press('Escape');
-    await selectHost(page, '#hero-headline');
-    await page.keyboard.press('b');
-    await page.keyboard.press('Escape');
-    await page.locator('#ah-d-inspect').click(); // back to resting
     await page.mouse.move(640, 300);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
@@ -109,12 +102,13 @@ for (const theme of ['light', 'dark'] as const) {
     const left = (w - (dock.width + pad * 2) * scale) / 2;
     const top = (h - (dock.height + pad * 2) * scale) / 2;
     const labels: Array<[string, string, string, 'up' | 'down']> = [
-      ['ah-d-mark', 'Agent connected', 'Green when it’s on', 'down'],
+      ['ah-d-mark', 'Your agent', 'Green when it’s listening', 'down'],
       ['ah-d-inspect', 'Inspect', 'Point at any element', 'up'],
       ['ah-d-comment', 'Comment', 'A note on the page', 'down'],
+      ['ah-d-place', 'Place', 'Put an image on it', 'up'],
+      ['ah-d-motion', 'Animate', 'Show how it moves', 'down'],
       ['ah-d-tasks', 'Tasks', 'What needs you', 'up'],
-      ['ah-d-batch', 'Batch', 'Many elements, one task', 'down'],
-      ['ah-d-more', 'More', 'Sidebar and settings', 'up'],
+      ['ah-d-more', 'More', 'Sidebar and settings', 'down'],
     ];
     const notes = labels.map(([id, title, text, dir]) => {
       const r = rects[id];
@@ -185,5 +179,76 @@ test.describe('README', () => {
     await page.mouse.move(300, 300);
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(shotsDir('v0.2'), '10-tasks.png') });
+  });
+});
+
+/** Place, Animate and Talk & point, for the website. */
+test.describe('website', () => {
+  test.use({ deviceScaleFactor: 2 });
+  const center = async (page: Page, sel: string) => { const b = (await page.locator(sel).first().boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+
+  test('Place', async ({ page, request }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openDemo(page);
+    await bridge(request).listen();
+    await page.locator('#logo-cloud').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 220));
+    await page.waitForTimeout(400);
+    await page.locator('#ah-d-place').click();
+    // On the empty space under the customer names, so it covers nothing.
+    const row = (await page.locator('#logo-cloud ul').boundingBox())!;
+    const at = { x: row.x + row.width / 2, y: row.y + row.height + 32 };
+    const b64 = fs.readFileSync('demo/samples/copperleaf.svg').toString('base64');
+    await page.evaluate(({ b64, x, y }) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'copperleaf.svg', { type: 'image/svg+xml' }));
+      for (const type of ['dragover', 'drop']) document.elementFromPoint(x, y)!.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: x, clientY: y }));
+    }, { b64, ...at });
+    await expect(page.locator('.ah-ph')).toHaveCount(1);
+    await restPointer(page);
+    await page.screenshot({ path: path.join(shotsDir('v0.2'), '11-place.png') });
+  });
+
+  test('Animate', async ({ page, request }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openDemo(page);
+    await bridge(request).listen();
+    await page.locator('#ah-d-motion').click();
+    const cta = await center(page, '#hero-primary-cta');
+    await page.mouse.click(cta.x, cta.y);
+    await page.waitForTimeout(900); // it may scroll clear of the panel
+    const from = await center(page, '#ah-layer-motion .ah-mgrab');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 16; i++) await page.mouse.move(from.x - (300 * i) / 16 + 50 * Math.sin((Math.PI * i) / 16), from.y - (130 * i) / 16);
+    await page.mouse.up();
+    await expect(page.locator('svg.ah-mpath path.route')).toHaveCount(1);
+    await restPointer(page);
+    await page.waitForTimeout(1200); // played, back in its place
+    await page.screenshot({ path: path.join(shotsDir('v0.2'), '12-animate.png') });
+  });
+
+  test('Talk & point', async ({ page, request }) => {
+    // Speech the test drives, as in v03-talk.spec.ts.
+    await page.addInitScript(() => {
+      class Fake { onresult: any; onend: any; start() { (window as any).__rec = this; } stop() { setTimeout(() => this.onend?.(), 10); } }
+      (window as any).SpeechRecognition = (window as any).webkitSpeechRecognition = Fake;
+      (window as any).__say = (t: string) => (window as any).__rec?.onresult?.({ results: [Object.assign([{ transcript: t }], { isFinal: false })] });
+    });
+    const say = (t: string) => page.evaluate((x) => (window as any).__say(x), t);
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openDemo(page);
+    await page.evaluate(() => localStorage.setItem('agent_hover_voice_ok', 'yes'));
+    await bridge(request).listen();
+    await startInspect(page);
+    await page.keyboard.down(' ');
+    await expect(page.locator('#ah-talk')).toHaveAttribute('data-phase', 'listen');
+    await say('make');
+    await clickHost(page, '#hero-secondary-cta');
+    await say('make this look like');
+    await clickHost(page, '#hero-primary-cta');
+    await say('make this look like that one');
+    await expect(page.locator('#ah-talk-live .ah-chip')).toHaveCount(2);
+    await page.screenshot({ path: path.join(shotsDir('v0.2'), '13-talk.png') });
+    await page.keyboard.up(' ');
   });
 });
