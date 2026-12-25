@@ -195,6 +195,7 @@ kbd {
   font-size: clamp(52px, 9vw, 104px); line-height: .95; letter-spacing: -.055em; font-weight: 700; margin: 0 0 22px;
   background: linear-gradient(180deg, var(--ink) 40%, color-mix(in srgb, var(--ink) 62%, transparent));
   -webkit-background-clip: text; background-clip: text; color: transparent;
+  padding-bottom: .14em; /* room for the g, which the clipped gradient would cut */
 }
 .hero .lede { font-size: clamp(18px, 2.2vw, 21px); color: var(--ink-2); line-height: 1.5; margin: 0 auto 32px; max-width: 34em; }
 .hero .lede em { font-style: normal; color: var(--ink); }

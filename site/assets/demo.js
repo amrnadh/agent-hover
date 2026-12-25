@@ -27,7 +27,11 @@
     panel: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/>',
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
     'chev-down': '<path d="m6 9 6 6 6-6"/>',
-    'chev-right': '<path d="m9 18 6-6-6-6"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    compare: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+    motion: '<circle cx="15" cy="12" r="6"/><path d="M2.5 12h5"/><path d="M4.5 8h3"/><path d="M4.5 16h3"/>',
+    'arrow-up': '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/>',
     undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
@@ -56,6 +60,7 @@
       <span class="ah-sep"></span>
       <button class="ah-tbtn" id="ah-pill-ask" title="Ask your agent (Enter)">${icon('send', 14)}Ask</button>
       <button class="ah-ibtn" id="ah-pill-comment" title="Comment (C)" aria-label="Comment">${icon('comment')}</button>
+      <button class="ah-ibtn" id="ah-pill-place" title="Put an image or video on this" aria-label="Place an image or video">${icon('image')}</button>
       <button class="ah-ibtn" id="ah-pill-batch" title="Add to batch (B)" aria-label="Add to batch" aria-pressed="false">${icon('layers-plus')}</button>
       <button class="ah-ibtn" id="ah-pill-copy" title="Copy context (⌘C)" aria-label="Copy context">${icon('copy')}</button>
       <button class="ah-ibtn" id="ah-pill-more" title="More" aria-label="More actions" aria-haspopup="menu">${icon('more')}</button>
@@ -73,27 +78,32 @@
       <button data-act="details" role="menuitem">${icon('panel')}Show details<kbd>D</kbd></button>
     </div>
 
-    <div id="ah-composer" class="ah-surface" hidden role="dialog" aria-label="Ask your agent">
-      <div class="target">${icon('target', 14)}<b id="ah-comp-name"></b><span id="ah-comp-file" class="ah-mono"></span></div>
+    <div id="ah-composer" class="ah-surface ah-chat" hidden role="dialog" aria-label="Ask your agent">
+      <div class="ctx">
+        <span class="who"><b id="ah-comp-name"></b><span id="ah-comp-file" class="ah-mono"></span></span>
+        <button class="ah-ibtn close" id="ah-comp-cancel" title="Close (Esc)" aria-label="Close">${icon('x', 14)}</button>
+      </div>
       <div class="follow" id="ah-comp-follow" hidden></div>
-      <textarea id="ah-comp-input" aria-label="What should change" placeholder="What should change? e.g. Make the amount larger and add a sparkline"></textarea>
-      <div class="foot">
-        <button class="ah-tbtn outline dest" id="ah-comp-dest"><span class="ah-dot ok"></span><span>Claude Code</span>${icon('chev-down', 14)}</button>
+      <textarea id="ah-comp-input" rows="1" aria-label="What should change" placeholder="Describe the change…"></textarea>
+      <div class="bar">
+        <button class="dest" id="ah-comp-dest" title="Who gets it"><span class="ah-dot ok"></span><span>Claude Code</span>${icon('chev-down', 12)}</button>
+        <span class="grow"></span>
         <button class="ah-ibtn mic" id="ah-comp-mic" title="Speak instead of typing" aria-label="Speak instead of typing">${icon('mic')}</button>
-        <button class="ah-tbtn" id="ah-comp-cancel">Cancel</button>
-        <button class="ah-tbtn primary" id="ah-comp-send"><span>Send</span><kbd>${isMac ? '⌘↵' : 'Ctrl↵'}</kbd></button>
+        <button class="send" id="ah-comp-send" title="Send (${isMac ? '⌘↵' : 'Ctrl↵'})" aria-label="Send">${icon('arrow-up', 16)}</button>
       </div>
     </div>
 
     <div id="ah-task-card" class="ah-card ah-surface" hidden role="dialog" aria-label="Task"></div>
 
     <div id="ah-dock" class="ah-surface" role="toolbar" aria-label="Agent Hover">
-      <button class="ah-ibtn mark" id="ah-d-mark" data-tip="Agent Hover · Claude Code connected" aria-label="Connection status">${MARK}<span class="ah-dot ok"></span></button>
+      <button class="ah-ibtn mark" id="ah-d-mark" data-tip="Claude Code is listening" aria-label="Connection status">${MARK}<span class="ah-dot ok"></span></button>
       <span class="ah-sep"></span>
       <button class="ah-ibtn" id="ah-d-inspect" data-tip="Inspect" data-key="Alt" aria-pressed="true" aria-label="Inspect">${icon('pointer')}</button>
       <button class="ah-ibtn" id="ah-d-comment" data-tip="Comment" data-key="C" aria-pressed="false" aria-label="Comment mode">${icon('comment')}</button>
+      <button class="ah-ibtn" id="ah-d-place" data-tip="Place an image or video" data-key="P" aria-pressed="false" aria-label="Place an image or video">${icon('image')}</button>
+      <button class="ah-ibtn" id="ah-d-motion" data-tip="Animate" data-key="M" aria-pressed="false" aria-label="Animate">${icon('motion')}</button>
       <button class="ah-ibtn" id="ah-d-tasks" data-tip="Tasks" data-key="T" aria-pressed="false" aria-label="Tasks">${icon('tasks')}<span class="ah-dot pulse warn working" id="ah-d-tasks-dot" hidden></span></button>
-      <button class="ah-ibtn" id="ah-d-batch" data-tip="Batch" data-key="B" aria-pressed="false" aria-label="Batch">${icon('layers')}<span class="count" id="ah-d-batch-count" hidden>0</span></button>
+      <button class="ah-ibtn" id="ah-d-batch" hidden data-tip="Batch" data-key="B" aria-pressed="false" aria-label="Batch">${icon('layers')}<span class="count" id="ah-d-batch-count" hidden>0</span></button>
       <span class="ah-sep"></span>
       <button class="ah-ibtn" id="ah-d-more" data-tip="More" aria-label="More">${icon('more')}</button>
       <span class="grip" aria-hidden="true">${GRIP}</span>
@@ -134,7 +144,8 @@
   const say = t => { if (hint) hint.textContent = t; };
 
   function toast(msg, action, onAction) {
-    toastEl.innerHTML = `<span>${esc(msg)}</span>` + (action ? `<button class="ah-tbtn outline" data-act>${esc(action)}</button>` : '');
+    toastEl.innerHTML = `<span>${esc(msg)}</span>` + (action ? `<button class="ah-tbtn quiet" data-act>${esc(action)}</button>` : '');
+    toastEl.classList.toggle('has-action', !!action);
     if (action) toastEl.querySelector('[data-act]').onclick = () => { toastEl.hidden = true; onAction(); };
     toastEl.hidden = false;
     toastEl.style.bottom = (H() - dock.offsetTop + 10) + 'px';
@@ -255,10 +266,11 @@
     if (b.id === 'ah-pill-ask') openComposer();
     if (b.id === 'ah-pill-who') toast(`Opens ${fileLine(selected)} in your editor`);
     if (b.id === 'ah-pill-comment') addPin(selected);
+    if (b.id === 'ah-pill-place') toast('Place: drop an image or video right here, and your agent builds it in');
     if (b.id === 'ah-pill-batch') {
       const on = b.getAttribute('aria-pressed') !== 'true';
       b.setAttribute('aria-pressed', String(on));
-      const c = $('ah-d-batch-count'); c.textContent = on ? '1' : '0'; c.hidden = !on;
+      const c = $('ah-d-batch-count'); c.textContent = on ? '1' : '0'; c.hidden = !on; $('ah-d-batch').hidden = !on;
       toast(on ? 'Added to the batch' : 'Removed from the batch');
     }
     if (b.id === 'ah-pill-copy') {
@@ -301,7 +313,7 @@
     $('ah-comp-file').textContent = fileLine(selected);
     pillMenu.hidden = true; card.hidden = true;
     input.value = ''; input.dataset.touched = ''; input.classList.remove('invalid');
-    composer.hidden = false;
+    composer.hidden = false; grow();
     positionComposer();
     input.focus({ preventScroll: true });
     say('Type the change, or keep this one, and Send.');
@@ -309,9 +321,14 @@
     let i = 0; clearInterval(typing);
     typing = setInterval(() => {
       if (input.dataset.touched) { clearInterval(typing); return; }
-      input.value = text.slice(0, ++i); renderPrompt(selected, input.value);
+      input.value = text.slice(0, ++i); grow(); renderPrompt(selected, input.value);
       if (i >= text.length) clearInterval(typing);
     }, 34);
+  }
+  function grow() {
+    composer.classList.toggle('has-text', !!input.value.trim());
+    input.style.height = 'auto'; input.style.height = input.scrollHeight + 'px';
+    positionComposer();
   }
   function closeComposer() { clearInterval(typing); composer.hidden = true; }
   function positionComposer() {
@@ -329,7 +346,7 @@
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
     if (e.key === 'Escape') closeComposer();
   });
-  input.addEventListener('input', () => { input.classList.remove('invalid'); renderPrompt(selected, input.value); });
+  input.addEventListener('input', () => { input.classList.remove('invalid'); grow(); renderPrompt(selected, input.value); });
   $('ah-comp-send').onclick = send;
   $('ah-comp-cancel').onclick = closeComposer;
   $('ah-comp-dest').onclick = () => toast('Pick which connected agent gets it, or Copy prompt');
@@ -372,7 +389,7 @@
       if (task !== t) return;
       changeTarget(t.el).classList.add('changed');
       step(t, 'done');
-      setDockDot('warn');
+      setDockDot('ok');
       toast(`Done · ${t.el.dataset.name}`, 'Review', openCard);
       say('Done. Keep it, Undo it, or Follow up.');
       setTimeout(() => { if (task === t && card.hidden && composer.hidden) openCard(); }, 1000);
@@ -411,26 +428,30 @@
     const el = t.el, file = el.dataset.file;
     const status = { queued: 'Sent to Claude Code', delivered: 'Seen by Claude Code', in_progress: 'Claude Code is working…', done: 'Done · 1 file' }[t.status];
     const head = needsReview(t) ? status + ' · waiting for you' : status;
-    const tone = t.status === 'done' ? 'ok' : t.status === 'in_progress' ? 'warn pulse' : '';
-    const reached = { queued: 0, delivered: 1, in_progress: 2, done: t.review ? 4 : 3 }[t.status];
-    const steps = ['Sent', 'Seen', 'Working', 'Done', ...(t.status === 'done' ? [t.review ? { kept: 'Kept', undone: 'Undone' }[t.review] : 'Review'] : [])];
+    // Five short bars: filled up to where it is, the current one marked.
+    const steps = ['Sent', 'Seen', 'Working', 'Done', ...(t.status === 'done' ? [t.review ? { kept: 'Kept', undone: 'Undone' }[t.review] : 'Your review'] : [])];
+    const reached = { queued: 0, delivered: 1, in_progress: 2, done: 4 }[t.status], finished = !!t.review;
+    const shape = t.status === 'in_progress' ? '<span class="ah-gl work"><span class="spin"></span></span>'
+      : t.status !== 'done' ? `<span class="ah-gl wait">${icon('clock', 12)}</span>`
+      : t.review === 'undone' ? `<span class="ah-gl undone">${icon('undo', 12)}</span>` : `<span class="ah-gl ok">${icon('check', 12)}</span>`;
     const time = t.status === 'in_progress' ? `${Math.round((Date.now() - t.started) / 1000)}s` : 'just now';
     let actions = '';
-    if (t.status === 'done' && t.review !== 'undone') {
+    if (t.status === 'done' && t.review !== 'undone' && !undoAsk) {
       const keep = needsReview(t) ? `<button class="ah-tbtn primary" data-act="keep" title="Keep (K)">${icon('check', 14)}Keep</button>` : '';
-      const undo = `<button class="ah-tbtn outline" data-act="undo" aria-pressed="${undoAsk}" title="Undo (U)">${icon('undo', 14)}Undo</button>`;
-      const compare = `<button class="ah-tbtn quiet" data-act="compare" aria-pressed="${comparing}">${icon('panel', 14)}Compare</button>`;
-      const fu = `<button class="ah-tbtn quiet" data-act="follow-up" title="Follow up (F)">${icon('follow-up', 14)}Follow up</button>`;
-      actions = `<div class="ah-actions">${keep}${undo}<span class="grow"></span>${compare}${fu}</div>`;
+      const undo = `<button class="ah-tbtn outline" data-act="undo" title="Undo (U)">${icon('undo', 14)}Undo</button>`;
+      const compare = `<button class="ah-tbtn quiet icon" data-act="compare" aria-pressed="${comparing}" title="Compare before and after" aria-label="Compare">${icon('compare', 15)}</button>`;
+      const fu = '<button class="ah-tbtn" data-act="follow-up" title="Follow up (F)">Follow up</button>';
+      actions = `<div class="ah-actions">${compare}<span class="grow"></span>${fu}${undo}${keep}</div>`;
     }
     card.innerHTML = `
-      <div class="head"><span class="ah-dot ${tone}"></span><span class="status">${esc(head)}</span><span class="time">${time}</span>
+      <div class="head">${shape}<span class="status">${esc(head)}</span><span class="time">${time}</span>
         <button class="ah-ibtn" data-act="menu" aria-label="More">${icon('more')}</button><button class="ah-ibtn" data-act="close" aria-label="Close">${icon('x')}</button></div>
       <div class="title">${esc(t.text)}</div>
-      <div class="sub">${esc(el.dataset.name)} · <span class="ah-mono">${esc(fileLine(el))}</span></div>
-      <div class="ah-timeline">${steps.map((s, i) => `<span class="${i <= reached ? 'on' : ''}">${s}</span>`).join(icon('chev-right', 12))}</div>
-      ${t.status === 'done' ? `<div class="ah-summary">${esc(t.summary)}</div><div class="ah-files"><button>${icon('file', 14)}<span>${esc(file)}</span></button></div>` : ''}
-      ${undoAsk ? `<div class="ah-undo"><span>Undo puts these files back to how they were when the agent started:</span><ul><li><span class="ah-mono">${esc(file)}</span> <span class="ah-muted">+1 −1 · revert</span></li></ul><div class="ah-actions"><span class="grow"></span><button class="ah-tbtn" data-act="undo-cancel">Cancel</button><button class="ah-tbtn primary" data-act="undo-confirm">Undo 1 file</button></div></div>` : ''}
+      <div class="sub"><button class="ah-elchip" data-act="open"><b>${esc(el.dataset.name)}</b><span>${esc(fileLine(el))}</span></button></div>
+      <div class="ah-track${finished ? ' ok' : ''}" style="--n:${steps.length}" aria-hidden="true">${steps.map((_, i) => `<i class="${i < reached || (finished && i === reached) ? 'on' : i === reached ? 'now' : ''}"></i>`).join('')}</div>
+      <div class="ah-track-l"><b>${esc(steps[reached])}</b><span>${reached + 1} of ${steps.length}</span></div>
+      ${t.status === 'done' ? `<div class="ah-said"><div class="who"><span class="am">C</span>Claude Code</div><p>${esc(t.summary)}</p></div><div class="ah-files"><button data-act="open">${icon('file', 13)}<span>${esc(file)}</span></button></div>` : ''}
+      ${undoAsk ? `<div class="ah-confirm ah-undo"><b>Undo puts this file back the way it was</b><ul><li>${icon('file', 13)}<span class="p">${esc(file)}</span><span class="n">+1 −1</span><em>put back</em></li></ul><div class="ah-actions"><span class="grow"></span><button class="ah-tbtn" data-act="undo-cancel">Cancel</button><button class="ah-tbtn danger-fill" data-act="undo-confirm">${icon('undo', 14)}Undo 1 file</button></div></div>` : ''}
       ${actions}`;
     card.hidden = false;
     positionCard();
@@ -468,6 +489,7 @@
     const b = e.target.closest('button'); if (!b || !task) return;
     const act = b.dataset.act, t = task;
     if (act === 'close') closeCard();
+    if (act === 'open') toast(`Opens ${fileLine(t.el)} in your editor`);
     if (act === 'menu') toast('View in Tasks · Show on page · Copy prompt · Remove');
     if (act === 'compare') toggleCompare();
     if (act === 'keep') {
@@ -516,8 +538,10 @@
     }
     if (b.id === 'ah-d-tasks') task ? openCard() : toast('No tasks yet. Select something and Ask.');
     if (b.id === 'ah-d-batch') toast('Batch: point at several elements for one task');
+    if (b.id === 'ah-d-place') toast('Place: drop an image or video on the page, and your agent builds it in');
+    if (b.id === 'ah-d-motion') toast('Animate: drag an element to where it starts, and your agent gets the exact motion');
     if (b.id === 'ah-d-more') toast('Sidebar, screenshots, Settings and shortcuts');
-    if (b.id === 'ah-d-mark') toast('Connected · Claude Code is listening');
+    if (b.id === 'ah-d-mark') toast('Claude Code is listening: it picks up what you send');
   });
   function setInspect(on, quiet) {
     inspect = on;

@@ -34,6 +34,9 @@
   <symbol id="i-bubble" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.3A8.5 8.5 0 1 1 21 11.5z"/></symbol>
   <symbol id="i-layers" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2l10 5-10 5L2 7z"/><path d="M2 12l10 5 10-5M2 17l10 5 10-5"/></g></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 6h11M10 12h11M10 18h11"/><path d="M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17" stroke-linejoin="round"/></g></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></g></symbol>
+  <symbol id="i-motion" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="15" cy="12" r="6"/><path d="M2.5 12h5M4.5 8h3M4.5 16h3"/></g></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></g></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></g></symbol>
   <symbol id="i-scan" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="8" y="8" width="8" height="8" rx="1"/></g></symbol>
   <symbol id="i-compare" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></g></symbol>
@@ -62,7 +65,7 @@
     </nav>
     <div class="header-right">
       <a class="chip-link hide-md" href="https://www.npmjs.com/package/@agent-hover/vite" aria-label="npm package">
-        <svg class="npm-logo"><use href="#i-npm"/></svg><span class="muted" data-npm-version>v0.2.1</span>
+        <svg class="npm-logo"><use href="#i-npm"/></svg><span class="muted" data-npm-version>v0.3.0</span>
       </a>
       <a class="chip-link" href="https://github.com/amrnadh/agent-hover" aria-label="GitHub repository">
         <svg><use href="#i-github"/></svg><span class="hide-md">GitHub</span><span class="sep" data-stars-wrap hidden></span><span class="muted" data-stars hidden></span>
@@ -79,7 +82,7 @@
   <section class="hero">
     <div class="wrap">
       <div class="hero-copy">
-        <a class="release" href="https://github.com/amrnadh/agent-hover/blob/main/CHANGELOG.md"><b data-npm-version>v0.2.1</b>Review on the page, voice, React 19 and Windows<svg width="14" height="14"><use href="#i-arrow"/></svg></a>
+        <a class="release" href="https://github.com/amrnadh/agent-hover/blob/main/CHANGELOG.md"><b data-npm-version>v0.3.0</b>Next.js, a Claude Code plugin, Place and Animate<svg width="14" height="14"><use href="#i-arrow"/></svg></a>
         <h1>Agent Hover</h1>
         <p class="lede">Point at elements in your running app and tell your coding agent what to change. <em>It gets the exact file, line and styles</em>, so it changes the right thing.</p>
         <div class="hero-actions">
@@ -247,9 +250,9 @@ Make this button larger with a subtle arrow icon
     <div class="wrap">
       <div class="kicker">Agents</div>
       <h2>Works with the agent you already use</h2>
-      <p class="sub"><code>npx agent-hover init</code> connects it for you, shows every change first and asks before writing. Then run <code>/agent-hover</code> in your agent and it picks up each task you send.</p>
+      <p class="sub"><code>npx agent-hover init</code> connects it for you, shows every change first and asks before writing. Then run <code>/agent-hover</code> in your agent and it picks up each task you send. Claude Code has its own <a href="docs.html#claude-code">plugin</a>.</p>
       <div class="agents-grid">
-        <div class="agent reveal"><b>Claude Code</b><span>MCP · set up by init</span><code>/agent-hover</code></div>
+        <div class="agent reveal"><b>Claude Code</b><span>Plugin, or MCP set up by init</span><code>/agent-hover:start</code></div>
         <div class="agent reveal"><b>Cursor</b><span>MCP · set up by init</span><code>/agent-hover</code></div>
         <div class="agent reveal"><b>Codex</b><span>MCP · set up by init</span><code>$agent-hover</code></div>
         <div class="agent reveal"><b>OpenCode</b><span>MCP · set up by init</span><code>/agent-hover</code></div>
@@ -267,7 +270,7 @@ Make this button larger with a subtle arrow icon
       <div class="kicker">Local by design</div>
       <h2>Runs on your machine, in development only</h2>
       <div class="cards3">
-        <div class="card reveal"><div class="ic"><svg><use href="#i-laptop"/></svg></div><h3>Dev only</h3><p>The plugin runs with <code>vite dev</code> and adds nothing to production builds.</p></div>
+        <div class="card reveal"><div class="ic"><svg><use href="#i-laptop"/></svg></div><h3>Dev only</h3><p>It runs with <code>vite dev</code> or <code>next dev</code> and adds nothing to production builds.</p></div>
         <div class="card reveal"><div class="ic"><svg><use href="#i-shield"/></svg></div><h3>Local bridge</h3><p>It listens on 127.0.0.1, checks the page's origin and needs a per-session token.</p></div>
         <div class="card reveal"><div class="ic"><svg><use href="#i-eyeoff"/></svg></div><h3>No telemetry</h3><p>The only outbound request is a daily update check to npm, with no project data. You can turn it off.</p></div>
       </div>
@@ -280,8 +283,8 @@ Make this button larger with a subtle arrow icon
       <div class="kicker">Docs</div>
       <h2>Every feature, explained</h2>
       <div class="docs-links">
-        <a class="doc-link reveal" href="docs.html#install"><b>Getting started<svg><use href="#i-arrow"/></svg></b><span>What init changes, your first task, manual setup.</span></a>
-        <a class="doc-link reveal" href="docs.html#point"><b>Point and Ask<svg><use href="#i-arrow"/></svg></b><span>Selecting, the pill, the composer, voice and Copy.</span></a>
+        <a class="doc-link reveal" href="docs.html#install"><b>Getting started<svg><use href="#i-arrow"/></svg></b><span>What init changes, the Claude Code plugin, your first task.</span></a>
+        <a class="doc-link reveal" href="docs.html#point"><b>Point and Ask<svg><use href="#i-arrow"/></svg></b><span>Selecting, the pill, Ask, talking while you point, and Copy.</span></a>
         <a class="doc-link reveal" href="docs.html#review"><b>Track and review<svg><use href="#i-arrow"/></svg></b><span>Markers, Compare, Keep, Undo, Follow up and Tasks.</span></a>
         <a class="doc-link reveal" href="docs.html#keyboard"><b>Keyboard<svg><use href="#i-arrow"/></svg></b><span>Every shortcut, and when they're active.</span></a>
       </div>
