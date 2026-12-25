@@ -16,6 +16,7 @@ Everything under "Automated" runs in CI and with `npm run …`; the rest needs a
 - [ ] `npm run test:e2e:isolated`: main flow, dock and sidebar, task flow (remove, Send again, Try again, restart notice), comments and batch, compare and undo, screenshots and update notice, voice, the full agent loop through the real MCP server (`v02-mcp-agent`), accessibility (axe, WCAG 2.1 A/AA, dark and light), performance
 - [ ] `AH_BROWSERS=all npm run test:e2e:isolated -- --project=firefox --project=webkit`: the same flows in Firefox and WebKit (Safari's engine)
 - [ ] Fresh project (`node scripts/smoke-fresh.mjs`, CI on macOS, Linux and Windows): packed packages in a new Vite + React app, `init` for four agents, `doctor`, an agent connecting from the project and one from outside it
+- [ ] `claude plugin validate claude-plugin --profile directory --strict` (Claude Code 2.1.305 or later): Claude's plugin directory runs the same checks, and more
 - [ ] CI green on the release PR
 
 ## Real agents (manual)

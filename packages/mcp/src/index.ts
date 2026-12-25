@@ -405,6 +405,12 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
   };
 });
 
+/** What a tool can do, for clients that ask before running one. Every tool talks only to your own dev server. */
+const READS = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+/** Changes Agent Hover's own notes (a task's state, a saved screenshot), never your code. */
+const UPDATES = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+const about = (title: string, hints: typeof READS) => ({ title, annotations: { title, ...hints } });
+
 /**
  * Register available MCP tools.
  */
@@ -413,6 +419,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
     tools: [
       {
         name: "get_component_context",
+        ...about("Get component context", READS),
         description:
           "Get rich context for a React component at a specific file and line number. Returns component name, source code, props interface, imports, hooks, parent component, styling info, and token estimate.",
         inputSchema: {
@@ -439,6 +446,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: "get_pinned_set",
+        ...about("Get pinned components", READS),
         description:
           "Get all currently pinned components with their auto-detected relationships (parent/child/sibling) and total token estimate. Pin components first using the browser overlay (Alt+Shift+Click).",
         inputSchema: {
@@ -455,6 +463,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: "create_task_context",
+        ...about("Build task context", READS),
         description:
           "Generate optimized context for a coding task based on pinned components. Bundles the relevant source code, relationships, and your instruction into a single context block sized for token efficiency.",
         inputSchema: {
@@ -477,6 +486,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: "get_frozen_components",
+        ...about("List locked components", READS),
         description:
           "Get a list of components that the developer has explicitly frozen. These components MUST NOT be modified by the AI agent.",
         inputSchema: {
@@ -486,6 +496,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: "capture_screenshot",
+        ...about("Capture a component screenshot", UPDATES),
         description:
           "Trigger a screenshot capture of a component's rendered bounding box in the browser. Use label 'before' before making changes, and 'after' once HMR has applied your changes. The overlay will automatically scroll the component into view and capture it. Both before and after must be captured before verify_visual_change can return a diff.",
         inputSchema: {
@@ -510,6 +521,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: "verify_visual_change",
+        ...about("Compare before and after", READS),
         description:
           "Get the visual diff result after capturing before/after screenshots. Returns the percentage of pixels that changed and a human-readable assessment. Use this to verify your CSS/layout changes actually produced the expected visual result.",
         inputSchema: {
@@ -529,6 +541,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: "list_components",
+        ...about("List components on the page", READS),
         description: "List all visible React components on the current page with their names, source files, and line numbers. Use this as the first step to understand what components are rendered.",
         inputSchema: {
           type: "object",
@@ -550,6 +563,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: "list_agent_tasks",
+        ...about("List tasks from the page", UPDATES),
         description:
           "List tasks sent by the developer from the browser. Call this when the user says they sent a task from the browser, or to inspect pending UI instructions. Returned queued tasks are marked as delivered.",
         inputSchema: {
@@ -569,6 +583,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: "claim_agent_task",
+        ...about("Claim a task", UPDATES),
         description:
           "Claim a task from the delivery queue to start working on it. Returns the task details and rendered prompt context. Transitions task to in_progress.",
         inputSchema: {
@@ -589,6 +604,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: "complete_agent_task",
+        ...about("Finish a task", UPDATES),
         description:
           "Mark a claimed task as done or failed with a summary of changes and list of modified files.",
         inputSchema: {
@@ -622,6 +638,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: "get_component_source",
+        ...about("Read component source", READS),
         description:
           "Get a path-validated source slice of a component file.",
         inputSchema: {
@@ -645,6 +662,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: "wait_for_agent_task",
+        ...about("Wait for a task from the page", UPDATES),
         description:
           "Listen mode: wait until the developer sends a task from the browser, then claim it and return its full instructions. " +
           "Use this when the user asks you to listen or watch for agent-hover tasks. Loop: call wait_for_agent_task, do the task, " +
@@ -673,6 +691,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       },
       {
         name: "get_latest_agent_task",
+        ...about("Get the latest task", READS),
         description: "Get the latest component context, instruction, or note sent from the browser UI. Deprecated: prefer list_agent_tasks and claim_agent_task for reliable queue delivery.",
         inputSchema: {
           type: "object",

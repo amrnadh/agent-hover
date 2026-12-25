@@ -37,6 +37,7 @@ async function claude(cwd: string) {
   return {
     instructions: client.getInstructions(),
     version: client.getServerVersion()?.version,
+    tools: async () => (await client.listTools()).tools,
     call: async (name: string, args: Record<string, unknown>) => ((await client.callTool({ name, arguments: args })) as any).content[0].text as string,
   };
 }
@@ -54,6 +55,16 @@ describe('Claude Code plugin', () => {
     const root = path.resolve(plugin, '..');
     expect(manifest.license).toBe(JSON.parse(readFileSync(path.join(root, 'packages/cli/package.json'), 'utf8')).license);
     for (const f of ['LICENSE', 'NOTICE']) expect(readFileSync(path.join(plugin, f), 'utf8')).toBe(readFileSync(path.join(root, f), 'utf8'));
+  });
+
+  it("has what Claude's plugin directory asks for: listing links, an icon, and what each tool can do", async () => {
+    expect(readFileSync(path.join(plugin, manifest.icon)).length).toBeGreaterThan(0);
+    for (const url of ['documentationUrl', 'supportUrl', 'privacyPolicyUrl']) expect(manifest[url]).toMatch(/^https:\/\//);
+    const tools = await (await claude(folder())).tools();
+    expect(tools.length).toBeGreaterThan(0);
+    for (const tool of tools) {
+      expect(tool, tool.name).toMatchObject({ title: expect.any(String), annotations: { title: expect.any(String), readOnlyHint: expect.any(Boolean), destructiveHint: false } });
+    }
   });
 
   it('its doctor knows it is the plugin, however it was installed', () => {

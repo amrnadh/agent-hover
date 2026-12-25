@@ -60,6 +60,7 @@ Next.js, a Claude Code plugin, and three new ways to show what you mean: put ima
 - In an app whose HTML doesn't declare UTF-8 (`<meta charset>`), quotes and dots on the page and in the prompt came out garbled (“Â·”).
 - The dock's tooltip no longer shows behind a panel you opened from the same button.
 - `get_component_source` (the bridge's `POST /api/source`) read the wrong path for every file and failed: it joined the project folder onto a path that already had it.
+- The MCP tools say what they can do: each has a title and is marked as only reading, or as updating Agent Hover's own notes. None of them edits your code.
 
 ### Changed
 - **License: Apache-2.0.** Agent Hover is now licensed under the Apache License 2.0 instead of MIT, with a NOTICE file naming the copyright holder. Anyone who redistributes it has to keep the NOTICE and mark the files they changed. Versions 0.2.1 and earlier stay under MIT.

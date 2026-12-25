@@ -30,7 +30,12 @@ The first time, Claude shows what it will add to the project and asks. Then it s
 | `/agent-hover:status` | What is waiting, in progress, or ready for you to review |
 | `/agent-hover:help` | A short guide, and a setup check when something isn't working |
 
-Plain sentences work too: "start Agent Hover", "stop listening".
+Plain sentences work too:
+
+- "Start Agent Hover and listen for what I send."
+- "What did I send from the page?"
+- "The dock isn't showing. What's wrong?"
+- "Stop listening."
 
 ## Works with
 
@@ -38,9 +43,13 @@ React apps on Vite or Next.js 15 and later. Needs Node 20 or later, and Claude C
 
 ## What it runs, and your data
 
-- A local server that connects Claude Code to your dev server, and a small background command that waits for what you send.
-- Everything stays on your computer. The plugin sends nothing anywhere else. Your dev server asks npm once a day whether a newer Agent Hover is out; the full documentation says how to turn that off.
-- Setting up a project installs `@agent-hover/vite` or `@agent-hover/next` as a dev dependency. Neither ends up in your production build.
+- **Two small programs, both in this plugin:** a local server that connects Claude Code to your dev server, and a background command that waits for what you send. They talk only to your own computer (`127.0.0.1`).
+- **Setting up a project** changes it, after showing you the changes and asking: it installs `@agent-hover/vite` or `@agent-hover/next` from npm as a dev dependency, adds it to your Vite or Next.js config (in Next.js also `instrumentation.ts` and the root layout), and adds `.agent-hover/` to `.gitignore`. It isn't in your production build.
+- **Your data:** no telemetry, no account, and Agent Hover has no server. Tasks, screenshots and placed images stay in `.agent-hover/` in your project. What you send from the page goes to Claude, like anything you type in Claude Code.
+- **Update check:** your dev server asks npm once a day whether a newer Agent Hover is out, with no project data. `AGENT_HOVER_NO_UPDATE_CHECK=1` turns it off.
+- **Voice** is optional and uses your browser's speech recognition. When the browser can't do it on your computer, it sends the audio to its maker (Google, Microsoft or Apple). You are told before the first use, and Agent Hover never receives the audio.
+
+[Privacy and security](https://amrnadh.github.io/agent-hover/docs.html#privacy)
 
 ## Already used `agent-hover init`?
 
