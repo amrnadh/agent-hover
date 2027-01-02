@@ -29,10 +29,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/media/readme/talk-and-point-dark.webp">
-    <img src="docs/media/readme/talk-and-point-light.webp" width="860" alt="Talk and point: hold Space, say &quot;make this look like that one&quot;, and click the two buttons as you say it. One card shows the sentence with numbered chips for each element and its file and line, ready to send to your agent.">
-  </picture>
+  <img src="docs/media/readme/talk-and-point.webp" width="860" alt="Talk and point: hold Space, say &quot;make this look like that one&quot;, and click the two buttons as you say it. One card shows the sentence with numbered chips for each element and its file and line, ready to send to your agent.">
 </p>
 
 <p align="center"><sub>Hold <kbd>Space</kbd>, talk, and click what you mean as you say it. Your agent gets the sentence and every element you pointed at.</sub></p>

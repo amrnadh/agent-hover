@@ -42,7 +42,7 @@ Output:
 - `docs/media/agent-hover-demo.mp4`: all scenes, about 1:54.
 - `docs/media/agent-hover.gif` and `agent-hover.mp4`: a short cut of the dock (scene 1 from the `gifDock` mark), then scene 2 from Send to Compare (the `gifStart` and `gifEnd` marks). It was the top of the README until 0.3.
 
-**The top of the README (since 0.3)** is the Talk & point loop from the portfolio, in light and dark: `docs/media/readme/talk-and-point-light.webp` and `-dark.webp` (1200×750, 25 fps, looping animated WebP). The clips come from `poster/record-talk.mjs` (`SCHEME=dark` for the dark take) and `poster/compose.py`, which are not in the repository yet. To rebuild, turn each MP4 into PNG frames with ffmpeg (25 fps, 1200 wide) and save them as one animated WebP with Pillow (quality 82). The feature grid under Quick start (`docs/media/readme/*.png`) is cropped from the screenshots in `docs/screenshots/v0.2/`, with rounded corners.
+**The top of the README (since 0.3)** is the Talk & point loop from the portfolio, on its blue sky in both GitHub themes: `docs/media/readme/talk-and-point.webp` (1200×750, 25 fps, looping animated WebP). The clip comes from `poster/record-talk.mjs` and `poster/compose.py`, which are not in the repository yet. To rebuild, turn the MP4 into PNG frames with ffmpeg (25 fps, 1200 wide) and save them as one animated WebP with Pillow (quality 82). The feature grid under Quick start (`docs/media/readme/*.png`) is cropped from the screenshots in `docs/screenshots/v0.2/`, with rounded corners.
 
 GitHub only plays videos inline when they are uploaded through its editor. After re-recording, drag `agent-hover-demo.mp4` into the README editor on github.com to get a player, or keep the link.
 
